@@ -26,6 +26,8 @@ export const getMyPushState = query({
     available: v.boolean(),
     environment: v.union(v.literal("synthetic"), v.literal("production"), v.null()),
     deviceRegistered: v.boolean(),
+    /** Public VAPID key for browser/Home Screen Web Push; not a secret. */
+    webPushPublicKey: v.union(v.string(), v.null()),
     purposes: v.array(
       v.object({
         purpose: pushPurposeValidator,
@@ -64,6 +66,7 @@ export const getMyPushState = query({
       available,
       environment: currentPushEnvironment(),
       deviceRegistered: available && deviceRegistered,
+      webPushPublicKey: available ? (process.env.CB_WEBPUSH_VAPID_PUBLIC_KEY || null) : null,
       purposes,
     };
   },

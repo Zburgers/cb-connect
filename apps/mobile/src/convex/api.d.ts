@@ -222,6 +222,7 @@ export declare const api: {
         available: boolean;
         environment: "synthetic" | "production" | null;
         deviceRegistered: boolean;
+        webPushPublicKey: string | null;
         purposes: ReadonlyArray<{ purpose: PushPurpose; inAppEnabled: boolean; pushEnabled: boolean }>;
       }>;
     };
