@@ -2,3 +2,6 @@
 dist-mobile-ci/
 android/
 ios/
+# G6: Firebase client config is supplied at build time from outside the repo
+google-services.json
+GoogleService-Info.plist

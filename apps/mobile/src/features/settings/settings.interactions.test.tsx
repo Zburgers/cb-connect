@@ -45,6 +45,8 @@ vi.mock("react", async (importOriginal) => {
 });
 
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ signOut: async () => undefined }) }));
+vi.mock("./PushSettings", () => ({ PushSettings: () => null }));
+vi.mock("../../notifications/pushRuntime", () => ({ unregisterBeforeSignOut: async () => undefined }));
 vi.mock("convex/react", () => ({
   useQuery: (_reference: unknown, argument?: unknown) => {
     const index = runtime.queryIndex++;

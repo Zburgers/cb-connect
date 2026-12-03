@@ -21,6 +21,7 @@ if (production) {
   }
 }
 const identifier = production ? "tech.builtbynaki.cbconnect" : "tech.builtbynaki.cbconnect.beta";
+const googleServicesFile = process.env.CB_ANDROID_GOOGLE_SERVICES_JSON?.trim() || undefined;
 
 const config: ExpoConfig = {
   name: production ? "CB Connect" : "CB Connect (Internal)",
@@ -28,10 +29,24 @@ const config: ExpoConfig = {
   scheme: production ? "cbconnect" : "cbconnectbeta",
   version: production ? "0.1.0" : "0.0.1",
   orientation: "portrait",
-  plugins: ["expo-router", "expo-secure-store", "@clerk/expo", "expo-font", "@react-native-community/datetimepicker", "expo-sharing", "./plugins/withOwnerAndroidSigning.cjs"],
+  plugins: [
+    // G6: strips APNs and Sign in with Apple so a free Apple Personal Team can
+    // sign the IPA. Mods run in reverse order, so this must precede both adders.
+    "./plugins/withFreeAppleTeamEntitlements.cjs",
+    "expo-router",
+    "expo-secure-store",
+    "@clerk/expo",
+    "expo-font",
+    "@react-native-community/datetimepicker",
+    "expo-sharing",
+    ["expo-notifications", { color: "#7C9A7E" }],
+    "./plugins/withOwnerAndroidSigning.cjs",
+  ],
   ios: { bundleIdentifier: identifier },
   android: {
     package: identifier,
+    // FCM client config; supplied at build time from the owner's host, never committed.
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     versionCode: 1,
     allowBackup: false,
     blockedPermissions: [

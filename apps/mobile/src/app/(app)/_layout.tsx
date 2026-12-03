@@ -10,6 +10,7 @@ import { AccessContext } from "../../navigation/accessContext";
 import { mobileColors } from "../../theme/tokens";
 import { BloomTabLayout } from "../../components/BloomTabBar";
 import { PresenceHeartbeat } from "../../features/home/PresenceHeartbeat";
+import { PushRuntime, useInstallationId } from "../../notifications/pushRuntime";
 
 function GuardedRoutes() {
   const palette = useColorScheme() === "dark" ? mobileColors.dark : mobileColors.light;
@@ -44,6 +45,7 @@ function GuardedRoutes() {
       {access.state === "primary" || access.state === "partner" ? (
         <PresenceHeartbeat />
       ) : null}
+      {access.canRenderProtectedContent ? <PushGate /> : null}
       <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: palette.background }}>
       <Tabs tabBar={() => null} layout={(props) => <BloomTabLayout {...props} dark={palette === mobileColors.dark} showDock={access.canRenderProtectedContent} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "transparent" } }}>
         <Tabs.Protected guard={access.canRenderProtectedContent}>
@@ -67,6 +69,15 @@ function GuardedRoutes() {
       </SafeAreaView>
     </AccessContext.Provider>
   );
+}
+
+function PushGate() {
+  const installationId = useInstallationId();
+  const state = useQuery(
+    api.queries.pushDevices.getMyPushState,
+    installationId === undefined ? "skip" : installationId ? { installationId } : {},
+  );
+  return <PushRuntime deviceRegistered={state?.deviceRegistered === true} />;
 }
 
 export default function AppLayout() {

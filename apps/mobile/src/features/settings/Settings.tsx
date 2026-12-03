@@ -15,6 +15,8 @@ import { useThemePreference } from "../../theme/ThemePreferenceProvider";
 import { themeModes } from "../../theme/themePreference";
 import { getNotificationPurposeLabel, getVisibleNotificationPurposes } from "../notifications/presentation";
 import { formatReminderTime, parseReminderTime } from "./reminderTime";
+import { PushSettings } from "./PushSettings";
+import { unregisterBeforeSignOut } from "../../notifications/pushRuntime";
 
 type SharingKey = "sharingPain" | "sharingPhase" | "sharingPeriodWrite";
 type Gender = "prefer_not_to_say" | "female" | "male" | "other";
@@ -95,6 +97,7 @@ function ProfileSettings({
   const updateCycleSettings = useMutation(api.mutations.periods.updateCycleSettings);
   const createSegment = useMutation(api.mutations.cycleContext.createPredictionSegment);
   const updateSharing = useMutation(api.mutations.couples.updateSharingSettings);
+  const unregisterPush = useMutation(api.mutations.pushDevices.unregisterMyPushInstallation);
   const [nameDraft, setNameDraft] = useState("");
   const [genderDraft, setGenderDraft] = useState<Gender>("prefer_not_to_say");
   const [partnerTypeDraft, setPartnerTypeDraft] = useState<PartnerType>("partner");
@@ -400,7 +403,7 @@ function ProfileSettings({
 
       <BloomPanel palette={palette} variant="quiet">
         <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>In-app notifications</Text>
-        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>These preferences control in-app notifications only. Push delivery is not available in this build; device permission and push channel availability are separate.</Text>
+        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>These preferences control the in-app inbox. Push for relationship notices is set separately below.</Text>
         {visiblePurposes.map((purpose: NotificationPurpose) => {
           const preference = preferenceMap.get(purpose);
           if (!preference) return null;
@@ -465,6 +468,8 @@ function ProfileSettings({
           </View>
         ) : null}
       </BloomPanel>
+
+      <PushSettings palette={palette} />
 
       {isPrimary ? (
         <>
@@ -535,7 +540,10 @@ function ProfileSettings({
       <BloomPanel palette={palette} variant="quiet">
         <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Account</Text>
         <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Account deletion is unavailable until the retention and deletion policy is approved.</Text>
-        <ActionButton label={busy ? "Signing out" : "Sign out"} disabled={busy} onPress={() => void run(signOut, "Signed out.")} palette={palette} />
+        <ActionButton label={busy ? "Signing out" : "Sign out"} disabled={busy} onPress={() => void run(async () => {
+          await unregisterBeforeSignOut(unregisterPush);
+          await signOut();
+        }, "Signed out.")} palette={palette} />
       </BloomPanel>
     </BloomScreen>
   );
