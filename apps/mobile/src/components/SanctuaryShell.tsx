@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import { useAuth } from "@clerk/expo";
+import { useMutation } from "convex/react";
+import { api } from "../convex/api";
+import { unregisterBeforeSignOut } from "../notifications/pushRuntime";
 import type { AccessState } from "../navigation/accessResolver";
 import { mobileColors } from "../theme/tokens";
 import { BloomText as Text } from "./BloomText";
@@ -24,6 +27,7 @@ const statusCopy: Record<AccessState, string> = {
 
 export function SanctuaryShell({ state }: { state: AccessState }): React.JSX.Element {
   const { signOut } = useAuth();
+  const unregisterPush = useMutation(api.mutations.pushDevices.unregisterMyPushInstallation);
   const palette = useColorScheme() === "dark" ? mobileColors.dark : mobileColors.light;
   const isLoading = state === "auth_pending" || state === "backend_pending";
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -33,6 +37,7 @@ export function SanctuaryShell({ state }: { state: AccessState }): React.JSX.Ele
     setSignOutFailed(false);
     setIsSigningOut(true);
     try {
+      await unregisterBeforeSignOut(unregisterPush);
       await signOut();
     } catch {
       setIsSigningOut(false);

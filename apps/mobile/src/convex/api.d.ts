@@ -14,6 +14,12 @@ import type {
 } from "@cb-connect/contracts";
 
 type InboxPaginationArgs = { paginationOpts: PaginationOptions };
+type PushPurpose =
+  | "partner_linked"
+  | "partner_message"
+  | "partner_nudge"
+  | "partner_chat_cleared"
+  | "connected_since_updated";
 type MobileInboxItemDTO = Omit<NotificationInboxItemDTO, "itemId"> & {
   itemId: GenericId<"notificationInboxItems">;
 };
@@ -211,6 +217,15 @@ export declare const api: {
         localReminderTime?: string;
       }>>;
     };
+    readonly pushDevices: {
+      readonly getMyPushState: FunctionReference<"query", "public", { installationId?: string }, {
+        available: boolean;
+        environment: "synthetic" | "production" | null;
+        deviceRegistered: boolean;
+        webPushPublicKey: string | null;
+        purposes: ReadonlyArray<{ purpose: PushPurpose; inAppEnabled: boolean; pushEnabled: boolean }>;
+      }>;
+    };
     readonly messages: {
       readonly listPageForMobile: FunctionReference<"query", "public", {
         paginationOpts: PaginationOptions;
@@ -262,6 +277,20 @@ export declare const api: {
       readonly setMyPreference: FunctionReference<"mutation", "public", {
         purpose: NotificationPurpose; inAppEnabled: boolean; localReminderTime?: string | null;
       }, { purpose: NotificationPurpose; inAppEnabled: boolean; localReminderTime?: string }>;
+    };
+    readonly pushDevices: {
+      readonly registerMyPushInstallation: FunctionReference<"mutation", "public", {
+        installationId: string;
+        platform: "android" | "ios" | "web";
+        transport: "fcm" | "webpush";
+        environment: "synthetic" | "production";
+        token: string;
+        webPushKeys?: { p256dh: string; auth: string };
+      }, { registered: true }>;
+      readonly unregisterMyPushInstallation: FunctionReference<"mutation", "public", { installationId: string }, null>;
+      readonly setMyPushPreference: FunctionReference<"mutation", "public", {
+        purpose: NotificationPurpose; pushEnabled: boolean;
+      }, { purpose: NotificationPurpose; inAppEnabled: boolean; pushEnabled: boolean }>;
     };
     readonly users: {
       readonly ensureUser: FunctionReference<"mutation", "public", Record<string, never>, string>;

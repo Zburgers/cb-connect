@@ -161,7 +161,10 @@ describe("G4-EVENT-V1 event catalog", () => {
       expect(notificationEventDefinitions[event.type]).toEqual({
         ...event,
         version: 1,
-        allowedChannels: ["in_app"],
+        allowedChannels: event.type.startsWith("partner_") ||
+          event.type === "connected_since_updated.v1"
+          ? ["in_app", "push"]
+          : ["in_app"],
       });
     }
   });

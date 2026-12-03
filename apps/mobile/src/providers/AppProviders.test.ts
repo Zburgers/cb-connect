@@ -42,6 +42,9 @@ describe("mobile provider boundary", () => {
   });
 
   it("registers Clerk and SecureStore Expo config plugins", () => {
-    expect(appConfig).toContain('"expo-secure-store", "@clerk/expo"');
+    expect(appConfig).toContain('"expo-secure-store",');
+    expect(appConfig).toContain('"@clerk/expo",');
+    // G6: the free-account iPhone build must never carry the APNs entitlement.
+    expect(appConfig).toContain('"./plugins/withFreeAppleTeamEntitlements.cjs",');
   });
 });

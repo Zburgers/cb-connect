@@ -22,6 +22,13 @@ crons.interval(
   { state: "pending", cursor: null, deadlineCursor: null },
 );
 
+// G6: recover push leases (ambiguous sends become unknown, never resent) and wake due retries.
+crons.interval(
+  "sweep push deliveries",
+  { minutes: 1 },
+  makeFunctionReference<"mutation">("internal/pushDelivery:sweep"),
+);
+
 // Legacy compatibility path only; the mutation is a no-op while Gate 1 is enabled.
 crons.daily(
   "auto end periods",

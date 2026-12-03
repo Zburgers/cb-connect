@@ -9,6 +9,7 @@ import GlassPanel from "@/components/common/GlassPanel";
 import { Eye, EyeOff, HandHeart, Lock, Shield } from "lucide-react";
 import { formatPredictionCalendarDate } from "@/components/dashboard/predictionPresentation";
 import NotificationPreferences from "@/components/notifications/NotificationPreferences";
+import WebPushSettings from "@/components/notifications/WebPushSettings";
 
 const GENDER_OPTIONS = [
   { value: "prefer_not_to_say", label: "Prefer not to say" },
@@ -248,7 +249,10 @@ export default function SettingsPage() {
       </GlassPanel>
 
       {(me.role === "primary" || me.role === "partner") && (
-        <NotificationPreferences role={me.role} />
+        <>
+          <NotificationPreferences role={me.role} />
+          <WebPushSettings />
+        </>
       )}
 
       {isPrimary && (

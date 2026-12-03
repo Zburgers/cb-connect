@@ -109,3 +109,76 @@ export function authorizeNotificationProjection(
 
   return { allowed: true, reason: "allowed" };
 }
+
+export type PushDispatchDenial =
+  | "event_channel_denied"
+  | "feature_disabled"
+  | "global_denied"
+  | "channel_denied"
+  | "purpose_denied"
+  | "purpose_mismatch"
+  | "preference_disabled"
+  | "recipient_mismatch"
+  | "stale_source"
+  | "destination_inactive"
+  | "destination_mismatch"
+  | "expired";
+
+export type PushDispatchResult =
+  | { allowed: true; reason: "allowed" }
+  | { allowed: false; reason: PushDispatchDenial };
+
+export type PushDispatchRequest = {
+  eventType: NotificationEventType;
+  purpose: (typeof notificationEventDefinitions)[NotificationEventType]["purpose"];
+  recipientUserId: string;
+  /** Null when the recipient no longer exists or has no role. */
+  currentRecipientUserId: string | null;
+  sourceCurrent: boolean;
+  inAppEnabled: boolean;
+  pushEnabled: boolean;
+  installation: {
+    userId: string;
+    active: boolean;
+    environmentMatches: boolean;
+  } | null;
+  now: number;
+  expiresAt?: number;
+  flags?: { pushEnabled?: boolean; deliveryEnabled?: boolean };
+  controls?: NotificationPolicyControls;
+};
+
+/**
+ * Pure G6 push authorization. It runs when a push delivery is created and
+ * again immediately before every provider dispatch. Absent flags mean off.
+ */
+export function authorizePushDispatch(request: PushDispatchRequest): PushDispatchResult {
+  const no = (reason: PushDispatchDenial): PushDispatchResult => ({ allowed: false, reason });
+  const definition = notificationEventDefinitions[request.eventType];
+  if (!isEventChannelAllowed(request.eventType, "push")) return no("event_channel_denied");
+  if (request.flags?.pushEnabled !== true || request.flags?.deliveryEnabled !== true) {
+    return no("feature_disabled");
+  }
+  if (request.purpose !== definition.purpose) return no("purpose_mismatch");
+  if (request.controls?.globalDenied === true) return no("global_denied");
+  if (request.controls?.channelDenied === true) return no("channel_denied");
+  if (request.controls?.purposeDenied === true) return no("purpose_denied");
+  if (!request.inAppEnabled || !request.pushEnabled) return no("preference_disabled");
+  if (
+    !request.recipientUserId ||
+    request.currentRecipientUserId === null ||
+    request.recipientUserId !== request.currentRecipientUserId
+  ) {
+    return no("recipient_mismatch");
+  }
+  if (!request.sourceCurrent) return no("stale_source");
+  if (!request.installation || !request.installation.active) return no("destination_inactive");
+  if (
+    request.installation.userId !== request.recipientUserId ||
+    !request.installation.environmentMatches
+  ) {
+    return no("destination_mismatch");
+  }
+  if (request.expiresAt !== undefined && request.expiresAt <= request.now) return no("expired");
+  return { allowed: true, reason: "allowed" };
+}

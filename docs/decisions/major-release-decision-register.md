@@ -26,13 +26,14 @@ Engineering must not invent names, credentials, jurisdictions, legal conclusions
 | D-009 | Exact observation certainty, provenance, confirmation and `legacy_unknown` schema/mapping | Product, engineering and privacy | Gate 1 schema/migration | Resolved 2026-08-12 | Partner assistance is accepted immediately; primary user's later correction/deletion is authoritative; approximate dates remain explicit approximate facts and never become exact implicitly |
 | D-010 | Treatment of suspected auto-ended, duplicate, overlapping and ambiguous legacy rows | Product, engineering, privacy/legal | Gate 1 production migration | Resolved 2026-08-12 for conservative policy; aggregate audit still required | Preserve ambiguous rows as explicit `legacy_unknown`; exclude them from high-confidence facts/prediction until corrected; never fabricate confirmation or delete history silently |
 | D-011 | Clinical/content reviewer and approval process for phase, Late and relationship-guidance copy | Product owner and qualified reviewer | Only affected health-adjacent copy exposure | Deferred until Gate 2 copy task | — |
-| D-012 | Data retention/deletion rules for users, couples, messages, notifications, snapshots and research artifacts | Privacy/legal and product owner | Destructive deletion/migration, final retention behavior and production exposure | Required before affected task | Safe proposal: retain user-visible cycle history until explicit primary deletion; use tombstones; block destructive behavior and production exposure pending confirmation |
+| D-012 | Data retention/deletion rules for users, couples, messages, notifications, snapshots and research artifacts | Privacy/legal and product owner | Destructive deletion/migration, final retention behavior and production exposure | **Resolved for notification data 2026-12-04** | Notification records retained until account deletion; manual deletion on request until a Clerk deletion cascade exists; legacy `notificationLog` deletion approved as a separate tested task. Cycle/health-history retention and research artifacts remain under the earlier safe proposal |
 | D-013 | Prediction benchmark dataset authority, consent basis, calibration split and preregistration approver | Product, privacy and engineering/statistical reviewer | Real Gate 3 benchmark outcome viewing/promotion | Product protocol frozen 2026-09-20; dataset permission/consent basis and named statistical/preregistration approval still required before real outcomes | G3-BENCH-V1 freezes a 60/20/20 user-level development/calibration/locked-evaluation split, walk-forward evaluation, external-data Level-2 use, metrics/subgroups and promotion criteria; criteria may not be loosened after results |
 | D-014 | Apple, Google and EAS account ownership, bundle/package IDs, signing recovery and supported OS matrix | Mobile release owner/product; delegated engineering identifiers/build policy | Gates 5-6 at the affected release/distribution task; **not** safe Expo scaffolding or Android APK work | **Platform/distribution direction resolved 2026-10-14; task-specific signing custody, native auth isolation and device evidence still required** | [Approved Expo single-client + Android-first APK + optional free-account personal iOS decision](2026-10-14-gate-5-mobile-client-distribution-freeze.md). No paid Apple Developer program planned. SwiftUI/xtool intentionally deferred; engineering chooses IDs, validates Android signing custody, and proves any iOS personal-install tooling before claiming success |
 | D-015 | Pilot cohort sizes, staffing, observation windows and staged rollout percentages | Product owner and operator | Only the affected pilot/store rollout | Deferred until affected pilot | — |
 | D-016 | Research consent, withdrawal, secure storage, access logging, cohort sufficiency and independent ML reviewer | Privacy/legal, product and statistical/ML reviewer | Research Gate 7 | Deferred; shadow research only | Minimum cohort rules remain hard entry criteria |
 | D-017 | Gate 3 personalization, variability, partner-assistance, segmentation, confidence, external-data and model-selection contract | Product owner; engineering implements; privacy/statistical authority remains under D-013/D-012 where applicable | Gate 3 implementation semantics | Resolved 2026-09-20 | `docs/decisions/2026-09-20-gate-3-prediction-design-freeze.md` |
 | D-018 | Fresh-relationship default for `sharingPhase` after partner replacement | Product owner; privacy authority for consent boundary | Only phase-sharing behavior for a replacement partner | Required input | Current pairing creation defaults it on; no approved replacement-specific rule is recorded |
+| D-019 | Production exposure of the Gate 4 in-app notification path | Product owner/operator | Setting production `CB_CONNECT_NOTIFICATION_*_V1` flags | Resolved 2026-12-04 | All users, per-purpose opt-in; relationship notices only; scheduler and health templates stay off |
 
 ## Gate 0 preflight progress
 
@@ -138,15 +139,28 @@ The fixture and measurement proposals were approved by the sole project owner on
 - Evidence or runbook: `docs/plans/2026-08-20-gate-1-trustworthy-cycle-facts-implementation.md`, `docs/evidence/cycle-facts-gate-1/REPORT.md` and `docs/runbooks/cycle-facts-migration.md`.
 - Review/expiry date: Revalidate after the aggregate audit and before any protected migration.
 
-## D-012 — Retention proposal pending explicit authority
+## D-012 — Notification data retention (resolved 2026-12-04)
 
-- Decision: Proposed safe default is to retain user-visible cycle history until the primary user explicitly deletes it, preserve only minimum redacted aggregate/audit evidence for a bounded period, and block destructive migration, hard deletion of legacy rows and final retention-duration claims until the owner and privacy authority confirm the policy. Account deletion must be wired to the approved Clerk deletion event once the lifecycle policy is resolved.
-- Alternatives considered: Automatic deletion on age alone and irreversible legacy cleanup were rejected while the owner has not confirmed retention duration, deletion scope or legal basis.
-- Approver and authority: Proposal drafted by engineering on 2026-08-12; explicit owner/privacy confirmation is still required.
-- Approved on: Pending.
-- Applies from commit/deployment: Additive/default-off deployment is allowed; destructive migration, hard deletion, final retention behavior and production feature exposure remain blocked until D-012 is approved and the separate exposure decision is recorded.
-- Evidence or runbook: `docs/plans/2026-08-20-gate-1-trustworthy-cycle-facts-implementation.md`.
-- Review/expiry date: Must be resolved before destructive migration, hard deletion, final retention behavior or production feature exposure is enabled.
+- Decision: Approved by the sole project owner for **notification data**: notification events, inbox items, logical deliveries (including `unknown`/terminal states), delivery attempts, scheduler-authority metadata, notification preferences/controls and, when Gate 6 adds them, push installations. These are retained for as long as the owning account exists. Expiry, cancellation, dismissal and read state hide or stop work; they never delete. There is no automatic age-based deletion.
+- Account deletion: No automated cascade exists yet. Until one is built, a user's deletion request is handled manually by the owner/operator. Wiring Clerk's `user.deleted` event to a reviewed cascade (including shared messages and derived notification references) is tracked follow-up work and does not block exposure.
+- Legacy `notificationLog`: Deletion of the pre-Gate 4 rows is **approved in principle**. It must be implemented as a separate migration with synthetic tests and a dry-run count before it is run against production; until then the rows stay untouched, hidden from users, and receive no new writes.
+- Still pending (earlier safe proposal unchanged): retention of cycle/health history, prediction snapshots, research artifacts and evidence duration. User-visible cycle history stays until explicit primary deletion; no destructive migration or hard deletion of those records.
+- Alternatives considered: Age-based auto-deletion was rejected for now because it requires an untested cleanup job; building the account-deletion cascade before exposure was rejected as disproportionate for opt-in relationship notices.
+- Approver and authority: Sole project owner (product owner and privacy authority), Gate 6 coordinating conversation 2026-12-04. Not legal advice; revisit under D-001 if target jurisdictions impose specific health-data duties.
+- Approved on: 2026-12-04.
+- Applies from commit/deployment: Production deployment `prod:festive-malamute-715` at compatibility `v1`, together with D-019.
+- Evidence or runbook: `docs/plans/2026-12-04-gate-6-push-dated-execution.md` section 2; `docs/plans/2026-09-27-gate-4-event-privacy-retention-execution.md` (retention matrix).
+- Review/expiry date: Before adding automatic deletion, before the Clerk deletion cascade ships, before the legacy-log migration runs, or when D-001 jurisdictions are set.
+
+## D-019 — Production exposure of the in-app notification path
+
+- Decision: Set `CB_CONNECT_NOTIFICATION_OUTBOX_V1`, `_PROJECTION_V1`, `_DELIVERY_V1` and `_INBOX_V1` to `true` in production for all users. Every purpose preference still defaults to off, so nothing appears until a user enables a notice type. Only the five relationship notices (`partner_linked`, `partner_message`, `partner_nudge`, `partner_chat_cleared`, `connected_since_updated`) can render; all health/inferred-health templates remain `blocked_d011`, and `CB_CONNECT_NOTIFICATION_SCHEDULER_V1` stays unset. With the outbox on, assisted-period events are recorded but denied at projection.
+- Alternatives considered: A staff-only cohort was not chosen; these flags are deployment-wide and per-user opt-in already limits exposure.
+- Approver and authority: Sole project owner/operator, 2026-12-04.
+- Approved on: 2026-12-04.
+- Applies from commit/deployment: `prod:festive-malamute-715`, frontend/backend `82f10a9`, compatibility `v1`.
+- Evidence or runbook: Rollback is unsetting the four flags (`convex-safe-exec production -- env remove …`); existing inbox rows stay stored under D-012. Push (Gate 6) is not included and needs its own enablement.
+- Review/expiry date: Before enabling the scheduler flag, any D-011 template, or the push channel.
 
 ## Resolution format
 

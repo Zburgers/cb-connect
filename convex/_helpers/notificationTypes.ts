@@ -170,7 +170,7 @@ export const notificationEventDefinitions = {
     validity: "while_link_generation_is_active",
     idempotencyComponents: ["type", "coupleId", "linkGeneration", "recipientId"],
     cancellationConditions: ["link_revoked"],
-    allowedChannels: ["in_app"],
+    allowedChannels: ["in_app", "push"],
   },
   "partner_message.v1": {
     type: "partner_message.v1",
@@ -182,7 +182,7 @@ export const notificationEventDefinitions = {
     validity: "while_message_and_active_link_exist",
     idempotencyComponents: ["type", "messageId", "recipientId"],
     cancellationConditions: ["message_deleted", "chat_cleared", "link_revoked"],
-    allowedChannels: ["in_app"],
+    allowedChannels: ["in_app", "push"],
   },
   "partner_nudge.v1": {
     type: "partner_nudge.v1",
@@ -194,7 +194,7 @@ export const notificationEventDefinitions = {
     validity: "while_nudge_is_unseen_and_link_is_active",
     idempotencyComponents: ["type", "nudgeId", "receiverId"],
     cancellationConditions: ["nudge_seen", "link_revoked"],
-    allowedChannels: ["in_app"],
+    allowedChannels: ["in_app", "push"],
   },
   "partner_chat_cleared.v1": {
     type: "partner_chat_cleared.v1",
@@ -212,7 +212,7 @@ export const notificationEventDefinitions = {
       "recipientId",
     ],
     cancellationConditions: ["newer_chat_state", "link_revoked"],
-    allowedChannels: ["in_app"],
+    allowedChannels: ["in_app", "push"],
   },
   "connected_since_updated.v1": {
     type: "connected_since_updated.v1",
@@ -230,7 +230,7 @@ export const notificationEventDefinitions = {
       "recipientId",
     ],
     cancellationConditions: ["newer_setting_version", "link_revoked"],
-    allowedChannels: ["in_app"],
+    allowedChannels: ["in_app", "push"],
   },
 } as const satisfies Record<
   NotificationEventType,
@@ -244,7 +244,7 @@ export const notificationEventDefinitions = {
     validity: string;
     idempotencyComponents: readonly string[];
     cancellationConditions: readonly string[];
-    allowedChannels: readonly ["in_app"];
+    allowedChannels: readonly ["in_app"] | readonly ["in_app", "push"];
   }
 >;
 

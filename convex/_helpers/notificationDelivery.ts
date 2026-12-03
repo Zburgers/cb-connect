@@ -1157,15 +1157,33 @@ export type ClaimInAppResult =
   | { kind: "expired"; record: NotificationDeliveryRecord }
   | { kind: "attempts_exhausted"; record: NotificationDeliveryRecord };
 
+type ClaimArgs = {
+  expectedGeneration: number;
+  now: number;
+  limits: NotificationOperationalLimits;
+};
+
 export function claimInAppDelivery(
   record: NotificationDeliveryRecord,
-  args: {
-    expectedGeneration: number;
-    now: number;
-    limits: NotificationOperationalLimits;
-  },
+  args: ClaimArgs,
 ): ClaimInAppResult {
   if (record.channel !== "in_app") return { kind: "external_channel_denied" };
+  return claimDeliveryRecord(record, args);
+}
+
+/** G6: the same fenced claim for an external channel (push). */
+export function claimExternalDelivery(
+  record: NotificationDeliveryRecord,
+  args: ClaimArgs,
+): ClaimInAppResult | { kind: "in_app_channel_denied" } {
+  if (record.channel === "in_app") return { kind: "in_app_channel_denied" };
+  return claimDeliveryRecord(record, args);
+}
+
+function claimDeliveryRecord(
+  record: NotificationDeliveryRecord,
+  args: ClaimArgs,
+): ClaimInAppResult {
   if (!isValidNotificationOperationalLimits(args.limits)) return { kind: "invalid_limits" };
   if (
     !Number.isSafeInteger(args.now) ||

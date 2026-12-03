@@ -30,7 +30,9 @@ describe("mobile settings privacy and accessibility", () => {
     expect(source).toContain("getVisibleNotificationPurposes");
     expect(source).toContain('accessibilityRole="switch"');
     expect(source).toContain('accessibilityRole="button"');
-    expect(source).toContain("Push delivery is not available in this build; device permission and push channel availability are separate.");
+    expect(source).toContain("These preferences control the in-app inbox. Push for relationship notices is set separately below.");
+    expect(source).toContain("<PushSettings palette={palette} />");
+    expect(source).toContain("await unregisterBeforeSignOut(unregisterPush);");
     expect(source).not.toContain("Gate 6");
   });
 
