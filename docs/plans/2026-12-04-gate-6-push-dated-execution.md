@@ -148,3 +148,13 @@ Synthetic deployment + `.beta` APK → staff cohort on production → invited co
 ## 9. Approval record
 
 Approved by the sole owner in the Gate 6 coordinating conversation on 2026-12-04: the whole plan (G6.0–G6.10), including production enablement for the two-person cohort and Firebase setup by the agent on `cb-connect-495719`.
+
+## 10. Execution log
+
+| Date | Item | Result |
+|---|---|---|
+| 2026-12-04 | Firebase | `cb-connect-495719`: FCM + Firebase APIs enabled, Android apps `tech.builtbynaki.cbconnect` and `.beta` created, send-only SA `cb-connect-fcm-sender` (`roles/firebasecloudmessaging.admin`). OAuth + FCM `validate_only` smoke test: credential valid; an invalid token returns 400 `INVALID_ARGUMENT` with `fieldViolations: message.token` (matches the mapper). |
+| 2026-12-04 | G6.0–G6.4 backend | `dd3316a`: catalog V1.1, policy, installations, push deliveries/attempts, FCM + Web Push dispatch, sweep cron. 970 root tests pass, including 13 end-to-end push lifecycle tests. |
+| 2026-12-04 | G6.5–G6.6 mobile | `495a196`: contextual opt-in, token upkeep, tap routing, unregister before sign-out. 324 mobile tests pass. **Finding:** installed `expo-notifications` 57.0.26 has no `enableRemoteNotifications` option, and `@clerk/expo` adds Sign in with Apple. Both entitlements block free Personal Team signing. A config plugin now strips both, and resolved iOS entitlements are `{}`. Expo Doctor reports only pre-existing patch drift (`expo`, `expo-router`, `expo-sharing`). |
+| 2026-12-04 | G6.10 web | `f4ba816`: manifest, apple-icon, service worker, Settings Web Push opt-in. `next build` passes. |
+| 2026-12-04 | Production credentials | `CB_FCM_SERVICE_ACCOUNT_JSON` and `CB_WEBPUSH_VAPID_*` set via `convex-safe-exec`; `CB_CONNECT_PUSH_V1` left unset until the code deploys. Kill-switch runbook: `docs/runbooks/push-disable.md`. |
