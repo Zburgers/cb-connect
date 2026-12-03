@@ -26,7 +26,8 @@ const config: ExpoConfig = {
   name: production ? "CB Connect" : "CB Connect (Internal)",
   slug: "cb-connect",
   scheme: production ? "cbconnect" : "cbconnectbeta",
-  version: production ? "0.1.0" : "0.0.1",
+  version: "0.1.2",
+  icon: "./assets/app-icon.png",
   orientation: "portrait",
   plugins: [
     "expo-router",
@@ -40,11 +41,10 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: identifier,
     buildNumber: "2",
-    icon: "./assets/ios-app-icon.png",
   },
   android: {
     package: identifier,
-    versionCode: 1,
+    versionCode: production ? 3 : 1,
     allowBackup: false,
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",

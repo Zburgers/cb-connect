@@ -1,17 +1,87 @@
-name: CB Connect iPhone personal-install spike
+name: CB Connect native builds
 
 on:
   push:
-    branches: [spike/ios-personal-xtool]
+    branches: [spike/ios-personal-xtool, release/mobile-alpha]
 
 permissions:
   contents: read
 
 concurrency:
-  group: cb-connect-ios-personal-spike
+  group: cb-connect-native-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  unsigned-android-apk:
+    if: github.ref == 'refs/heads/release/mobile-alpha'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_MOBILE_ENVIRONMENT: production
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure the live public client
+        run: |
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs');
+          const { production } = require('./src/auth/targets.json');
+          const key = 'pk_live_' + Buffer.from(production.issuer + '$').toString('base64url');
+          appendFileSync(process.env.GITHUB_ENV,
+            'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=' + key + '\n' +
+            'EXPO_PUBLIC_CONVEX_URL=' + production.convexUrl + '\n');
+          NODE
+      - name: Build the unsigned Android release
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          npm install --global npm@11.6.2
+          npm ci --no-audit --no-fund
+          npx --no-install expo prebuild --platform android --no-install
+          (cd android && ./gradlew :app:assembleRelease -PcbUnsignedRelease=true \
+            -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --console=plain)
+      - name: Validate and stage the Android APK
+        run: |
+          android_tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          "$android_tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/android-badging.txt"
+          grep -q "^package: name='tech\.builtbynaki\.cbconnect' " "$RUNNER_TEMP/android-badging.txt"
+          grep -q "^application-icon-" "$RUNNER_TEMP/android-badging.txt"
+          grep -q "^native-code: .*'arm64-v8a'" "$RUNNER_TEMP/android-badging.txt"
+          grep -q "^native-code: .*'x86_64'" "$RUNNER_TEMP/android-badging.txt"
+          if "$android_tools/apksigner" verify "$apk"; then
+            echo "The CI APK must be unsigned before owner signing." >&2
+            exit 1
+          fi
+          unzip -tq "$apk"
+          mkdir -p "$RUNNER_TEMP/cb-android-artifact"
+          cp "$apk" "$RUNNER_TEMP/cb-android-artifact/cb-connect-android-unsigned.apk"
+          (cd "$RUNNER_TEMP/cb-android-artifact" && sha256sum cb-connect-android-unsigned.apk > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/cb-android-artifact/source-commit.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cb-connect-android-unsigned
+          path: ${{ runner.temp }}/cb-android-artifact/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   unsigned-device-ipa:
     runs-on: xcode-27
     timeout-minutes: 40
