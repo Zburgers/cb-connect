@@ -234,12 +234,19 @@ describe("G4-DELIVERY-V1 keys", () => {
     ).toBe('event:v1:["partner_message.v1","coupleMessages:1","users:2"]');
   });
 
-  test("every current event denies external channels", () => {
+  test("G4-EVENT-V1.1: push only for the five relationship notices; other external channels denied", () => {
+    const pushAllowed = new Set([
+      "partner_linked.v1",
+      "partner_message.v1",
+      "partner_nudge.v1",
+      "partner_chat_cleared.v1",
+      "connected_since_updated.v1",
+    ]);
     for (const type of Object.keys(notificationEventDefinitions) as Array<
       keyof typeof notificationEventDefinitions
     >) {
       expect(isEventChannelAllowed(type, "in_app")).toBe(true);
-      expect(isEventChannelAllowed(type, "push")).toBe(false);
+      expect(isEventChannelAllowed(type, "push")).toBe(pushAllowed.has(type));
       expect(isEventChannelAllowed(type, "email")).toBe(false);
       expect(isEventChannelAllowed(type, "sms")).toBe(false);
       expect(isEventChannelAllowed(type, "discord")).toBe(false);

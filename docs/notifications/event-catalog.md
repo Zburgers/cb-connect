@@ -25,3 +25,7 @@ The typed `sourceIdentity`, `sourceReference`, source authority version, recipie
 - Recipient identity is separate from destination identity. In-app delivery uses the recipient's inbox; no email, push, SMS, or Discord delivery is enabled by this catalog.
 - Event, logical-delivery, and provider idempotency are separate scopes. Provider support does not imply exactly-once physical delivery.
 - Retention, deletion, and account/couple erasure remain governed by D-012. Expiry or cancellation never means hard deletion.
+
+## G4-EVENT-V1.1 amendment (Gate 6, 2026-12-04)
+
+`push` is added to the allowed channels of exactly five relationship events: `partner_linked.v1`, `partner_message.v1`, `partner_nudge.v1`, `partner_chat_cleared.v1` and `connected_since_updated.v1`. Every health and inferred-health event remains `in_app` only and blocked under D-011. The persisted event's `allowedChannel` stays `in_app`; push is a derived delivery created only after a successful in-app projection. Event meaning, recipients, privacy class, validity and idempotency components are unchanged.

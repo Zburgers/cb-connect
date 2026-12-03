@@ -8,6 +8,11 @@ import {
   notificationDeliveryRecordValidator,
   notificationInboxItemRecordValidator,
 } from "./_helpers/notificationDelivery";
+import {
+  notificationPushAttemptValidator,
+  notificationPushDeliveryValidator,
+  pushInstallationValidator,
+} from "./_helpers/pushDelivery";
 
 export const notificationPurposeValues = [
   "assisted_period_start",
@@ -39,6 +44,8 @@ export const notificationPreferenceValidator = v.object({
   userId: v.id("users"),
   purpose: notificationPurposeValidator,
   inAppEnabled: v.boolean(),
+  /** G6: push for this purpose; absent means off. Requires `inAppEnabled`. */
+  pushEnabled: v.optional(v.boolean()),
   localReminderTime: v.optional(v.string()),
   reminderWindowVersion: v.number(),
   updatedAt: v.number(),
@@ -690,6 +697,21 @@ export default defineSchema({
     )
     .index("by_delivery_id", ["deliveryId"])
     .index("by_request_id", ["painReminderRequestId"]),
+
+  pushInstallations: defineTable(pushInstallationValidator)
+    .index("by_installation_id", ["installationId"])
+    .index("by_user_id_and_state", ["userId", "state"])
+    .index("by_token", ["token"]),
+
+  notificationPushDeliveries: defineTable(notificationPushDeliveryValidator)
+    .index("by_logical_key", ["logicalKey"])
+    .index("by_event_id", ["eventId"])
+    .index("by_installation_id_and_state", ["installationId", "state"])
+    .index("by_state_and_next_attempt_at", ["state", "nextAttemptAt"])
+    .index("by_state_and_lease_until", ["state", "leaseUntil"]),
+
+  notificationPushAttempts: defineTable(notificationPushAttemptValidator)
+    .index("by_delivery_id_and_attempt_ordinal", ["deliveryId", "attemptOrdinal"]),
 
   notificationPreferences: defineTable(notificationPreferenceValidator)
     .index("by_user_and_purpose", ["userId", "purpose"])

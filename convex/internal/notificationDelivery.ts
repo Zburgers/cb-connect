@@ -21,6 +21,7 @@ import { authorizeNotificationProjection } from "../_helpers/notificationPolicy"
 import { isNotificationSourceCurrent } from "../_helpers/notificationSourceReader";
 import { renderFrozen } from "../_helpers/notificationTemplates";
 import { notificationEventDefinitions } from "../_helpers/notificationTypes";
+import { enqueuePushDeliveries } from "./pushDelivery";
 
 const OUTBOX_ENABLED_ENV = "CB_CONNECT_NOTIFICATION_OUTBOX_V1";
 const PROJECTION_ENABLED_ENV = "CB_CONNECT_NOTIFICATION_PROJECTION_V1";
@@ -543,6 +544,12 @@ async function projectInAppInTransaction(
           state: "current",
           createdAt: now,
         });
+    // G6: push follows a successful in-app projection and carries its inbox item ID.
+    await enqueuePushDeliveries(ctx, {
+      event,
+      inboxItemId,
+      renderIdentity: rendered.identity,
+    });
     return { status: "projected" as const, eventId, deliveryId, inboxItemId };
 }
 
