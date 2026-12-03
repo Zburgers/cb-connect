@@ -1,0 +1,85 @@
+name: CB Connect iPhone personal-install spike
+
+on:
+  push:
+    branches: [spike/ios-personal-xtool]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cb-connect-ios-personal-spike
+  cancel-in-progress: true
+
+jobs:
+  unsigned-device-ipa:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_MOBILE_ENVIRONMENT: synthetic
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Select only the synthetic public client configuration
+        run: |
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs');
+          const { synthetic } = require('./src/auth/targets.json');
+          const key = 'pk_test_' + Buffer.from(synthetic.issuer + '$').toString('base64').replace(/=+$/, '');
+          appendFileSync(process.env.GITHUB_ENV,
+            'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=' + key + '\n' +
+            'EXPO_PUBLIC_CONVEX_URL=' + synthetic.convexUrl + '\n');
+          NODE
+      - name: Install pinned dependencies and generate iOS project
+        run: |
+          xcodebuild -version
+          npm install --global npm@11.6.2
+          npm ci --no-audit --no-fund
+          npx --no-install expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+      - name: Build an unsigned iPhone device app
+        run: |
+          shopt -s nullglob
+          workspaces=(ios/*.xcworkspace)
+          test "${#workspaces[@]}" -eq 1
+          workspace="${workspaces[0]}"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/cb-ios-build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Validate bundle and package IPA
+        run: |
+          shopt -s nullglob
+          apps=("$RUNNER_TEMP"/cb-ios-build/Build/Products/Release-iphoneos/*.app)
+          test "${#apps[@]}" -eq 1
+          app="${apps[0]}"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = tech.builtbynaki.cbconnect.beta
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$app/Info.plist")" = iPhoneOS
+          executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
+          lipo -verify_arch arm64 "$app/$executable"
+          test -s "$app/main.jsbundle"
+          test ! -e "$app/embedded.mobileprovision"
+          mkdir -p "$RUNNER_TEMP/cb-ios-stage/Payload" "$RUNNER_TEMP/cb-ios-artifact"
+          ditto "$app" "$RUNNER_TEMP/cb-ios-stage/Payload/$(basename "$app")"
+          (cd "$RUNNER_TEMP/cb-ios-stage" && ditto -c -k --keepParent Payload "$RUNNER_TEMP/cb-ios-artifact/cb-connect-synthetic-unsigned.ipa")
+          (cd "$RUNNER_TEMP/cb-ios-artifact" && shasum -a 256 cb-connect-synthetic-unsigned.ipa > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/cb-ios-artifact/source-commit.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cb-connect-synthetic-unsigned-iphone
+          path: ${{ runner.temp }}/cb-ios-artifact/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
