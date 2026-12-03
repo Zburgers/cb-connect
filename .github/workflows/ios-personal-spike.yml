@@ -67,6 +67,11 @@ jobs:
           app="${apps[0]}"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = tech.builtbynaki.cbconnect.beta
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$app/Info.plist")" = iPhoneOS
+          scene_delegate="$(/usr/libexec/PlistBuddy -c 'Print UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName' "$app/Info.plist")"
+          test -n "$scene_delegate"
+          icon_file="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0' "$app/Info.plist")"
+          test -n "$icon_file"
+          test -s "$app/${icon_file}@2x.png"
           executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
           lipo -verify_arch arm64 "$app/$executable"
           test -s "$app/main.jsbundle"

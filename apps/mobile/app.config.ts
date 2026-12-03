@@ -28,8 +28,20 @@ const config: ExpoConfig = {
   scheme: production ? "cbconnect" : "cbconnectbeta",
   version: production ? "0.1.0" : "0.0.1",
   orientation: "portrait",
-  plugins: ["expo-router", "expo-secure-store", "@clerk/expo", "expo-font", "@react-native-community/datetimepicker", "expo-sharing", "./plugins/withOwnerAndroidSigning.cjs"],
-  ios: { bundleIdentifier: identifier },
+  plugins: [
+    "expo-router",
+    "expo-secure-store", "@clerk/expo",
+    "expo-font",
+    "@react-native-community/datetimepicker",
+    "expo-sharing",
+    ["expo-build-properties", { ios: { enableSceneSupport: true } }],
+    "./plugins/withOwnerAndroidSigning.cjs",
+  ],
+  ios: {
+    bundleIdentifier: identifier,
+    buildNumber: "2",
+    icon: "./assets/ios-app-icon.png",
+  },
   android: {
     package: identifier,
     versionCode: 1,
