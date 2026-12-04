@@ -82,6 +82,7 @@ const serverPublicRefs = {
   "queries.notifications.getMyInbox": server.queries.notifications.getMyInbox,
   "queries.notifications.getMyPreferences": server.queries.notifications.getMyPreferences,
   "queries.messages.listPageForMobile": server.queries.messages.listPageForMobile,
+  "queries.messages.unreadSummary": server.queries.messages.unreadSummary,
   "queries.pushDevices.getMyPushState": server.queries.pushDevices.getMyPushState,
   "queries.nudges.latestReceived": server.queries.nudges.latestReceived,
   "queries.presence.getPartnerPresence": server.queries.presence.getPartnerPresence,
