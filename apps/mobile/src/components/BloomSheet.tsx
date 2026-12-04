@@ -46,7 +46,7 @@ export function BloomSheet({ visible, onClose, palette, title, subtitle, childre
     </Animated.View>
     <Animated.View style={[styles.sheet, { marginBottom: insets.bottom + 8, shadowColor: "#000", borderRadius: 34, transform: [{ translateY }] }]}>
       {nativeGlass && !reduceTransparency
-        ? <GlassView glassEffectStyle="clear" tintColor={glassTint(dark, true)} colorScheme={dark ? "dark" : "light"} style={[StyleSheet.absoluteFill, { borderRadius: 34 }]} />
+        ? <GlassView glassEffectStyle="regular" tintColor={glassTint(dark, true)} colorScheme={dark ? "dark" : "light"} style={[StyleSheet.absoluteFill, { borderRadius: 34 }]} />
         : <GlassBackdrop dark={dark} palette={palette} radius={34} reduceTransparency={reduceTransparency} strong />}
       <View pointerEvents="none" accessible={false} style={[styles.grab, { backgroundColor: palette.faint }]} />
       <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>{title}</Text>

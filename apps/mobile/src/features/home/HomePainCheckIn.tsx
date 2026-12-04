@@ -304,7 +304,7 @@ function PeriodStartChip({ palette, today }: { palette: MobilePalette; today: st
 const styles = StyleSheet.create({
   sheetBody: { gap: 13 },
   flex: { flex: 1 },
-  sub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: -6 },
+  sub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19 },
   feelGrid: { flexDirection: "row", gap: 7 },
   feeling: { flex: 1, minHeight: 56, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   feelingText: { fontFamily: bloomFonts.semibold, fontSize: 13.5, lineHeight: 18 },

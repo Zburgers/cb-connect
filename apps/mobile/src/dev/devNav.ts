@@ -5,4 +5,4 @@
  */
 export const DEV_ROUTE: string | null = null;
 export const DEV_THEME: "light" | "dark" | "system" | null = null;
-export const DEV_ACTION: "focus-composer" | "open-action" | "preview-signin" | null = null;
+export const DEV_ACTION: "focus-composer" | "open-action" | "preview-signin" | "open-period" | null = null;

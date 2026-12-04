@@ -13,6 +13,7 @@ import { calendarEstimatesAllowed, ringFromDashboard } from "../cycle/todayModel
 import { addDays, daysBetween, findOverlap, formatRange, formatShortDate } from "../cycle/cycleVisualModel";
 import { RangeCalendar } from "../cycle/RangeCalendar";
 import { showToast } from "../../components/Toast";
+import { DEV_ACTION } from "../../dev/devNav";
 import { BloomScreen } from "../../components/BloomScreen";
 import { BloomSheet } from "../../components/BloomSheet";
 import { bloomFonts } from "../../theme/typography";
@@ -102,7 +103,7 @@ export function LoggingScreen() {
   const [editEndCertainty, setEditEndCertainty] = useState<"exact" | "approximate">("approximate");
   const [deleteConfirming, setDeleteConfirming] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [sheet, setSheet] = useState<"period" | "edit" | "pain" | null>(null);
+  const [sheet, setSheet] = useState<"period" | "edit" | "pain" | null>(__DEV__ && DEV_ACTION === "open-period" ? "period" : null);
   const openPeriod = useMemo(() => periodHistory?.find((item) => !item.endDate && item._id), [periodHistory]);
   const periodWritesReady = dateContextReady && periodHistory !== undefined && capabilities !== undefined;
   const disabledPeriod = !periodWritesReady || busy;
@@ -403,7 +404,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 8 },
   listCard: { paddingHorizontal: 14, paddingVertical: 2 },
   empty: { fontFamily: bloomFonts.regular, fontSize: 14, lineHeight: 20, paddingVertical: 14 },
-  sub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: -4 },
+  sub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19 },
   quick: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   fieldLabel: { marginTop: 4 },
   calendarCard: { paddingHorizontal: 8, paddingVertical: 10 },
