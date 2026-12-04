@@ -11,14 +11,13 @@ Status meanings: **PASS (source)** means the reviewed source/config supports the
 | MASVS-CRYPTO | NOT RUN | TLS endpoints and OS SecureStore are used by platform/SDK defaults. No app-owned cryptographic protocol exists. | Inspect actual TLS destinations and platform configuration; do not add custom cryptography or claim pinning. |
 | MASVS-AUTH | PARTIAL | Clerk identity is paired with Convex authentication and server-derived access gating; client instance lifecycle is account-keyed. | Exercise live synthetic auth, token refresh/revocation, logout/account switch, and authorization after revoke on both platforms. |
 | MASVS-NETWORK | PARTIAL | Auth and Convex use their SDK transport; current source does not introduce arbitrary destinations or logging. | Inspect runtime requests on device, redirects/deep links, certificate behavior, and error payload redaction. Verify only approved synthetic endpoints are embedded in test builds. |
-| MASVS-PLATFORM | PARTIAL | Unknown routes show generic copy; the frozen foundation has no clipboard feature. The separate [M6 candidate](https://github.com/Zburgers/cb-connect/pull/73) uses selectable text for chat bodies and pairing codes. `AppPrivacyShield` implements a fail-closed capture/switcher guard but is not mounted. | ATLAS mounts the shield at the root; review chat-copy and pairing-code clipboard behavior, then verify screenshots, recording, recents/app switcher, backgrounding, interruptions, keyboard/autofill and deep links on current Android and iOS devices. |
+| MASVS-PLATFORM | PARTIAL | Unknown routes show generic copy; the frozen foundation has no clipboard feature. The separate [M6 candidate](https://github.com/Zburgers/cb-connect/pull/73) uses selectable text for chat bodies and pairing codes. Screenshot/recording blocking and the app-switcher blackout were removed by owner decision (2026-12-04). | Review chat-copy and pairing-code clipboard behavior, then verify backgrounding, interruptions, keyboard/autofill and deep links on current Android and iOS devices. |
 | MASVS-CODE | PARTIAL | Separate mobile lockfile and typecheck/unit suite exist. No first-party analytics/crash SDK or console logging appears in mobile runtime source. | Recheck current npm audit and dependency reachability, generated native code, release bundle, production diagnostics, and secret/artifact handling. |
 | MASVS-RESILIENCE | NOT RUN | No root/jailbreak detection, anti-tamper, or device attestation is claimed. | Record rooted/jailbroken device assumptions and any observed behavior; do not present these as prevented unless a verified control is introduced. Server authorization remains authoritative. |
 | MASVS-PRIVACY | PARTIAL | Synthetic-only mobile environment; generic not-found/error copy; no app analytics/advertising SDK found in direct dependencies or source. | Audit integrated M4–M7 collection/sharing, notification previews, selectable chat content and pairing-code clipboard residue, screenshots, logs/crash metadata, test artifacts, SDK transitive/native data flows, and user privacy controls. |
 
 ## Automated privacy checks
 
-- `apps/mobile/src/security/appPrivacy.test.ts` checks Android screen-capture blocking and iOS switcher protection setup, cleanup, and fail-closed setup errors.
 - These unit tests mock the native module. They prove call ordering and failure handling only; they do not prove OS behavior.
 - App-root mounting is intentionally left to ATLAS, the owner of shared route/layout integration.
 
@@ -26,10 +25,10 @@ Status meanings: **PASS (source)** means the reviewed source/config supports the
 
 | Platform | Check | Result |
 |---|---|---|
-| Android | Signed synthetic build shows a blank Recents preview and blocks screenshots/recording while the shield is mounted. | NOT RUN |
+| Android | Screenshot/Recents protection | REMOVED (owner decision 2026-12-04) |
 | Android | Restore from device backup does not restore the Clerk token or any domain cache. | NOT RUN |
 | Android | App switch, screen lock, notification shade, autofill picker and process restart reveal no previous account data before authorization. | NOT RUN |
-| iOS | App switcher preview is blurred and screenshot/recording behavior matches the selected policy. | NOT RUN |
+| iOS | App switcher / screenshot protection | REMOVED (owner decision 2026-12-04) |
 | iOS | Keychain persistence across uninstall/reinstall is understood; logout/revocation removes or invalidates the session before account reuse. | NOT RUN |
 | iOS | Backgrounding, Control Center, calls, lock screen, keyboard/autofill and process restart do not show sensitive screens or values. | NOT RUN |
 | Both | Deep links use generic failures, validate parameters, never carry credentials/health values, and still require backend authorization. | NOT RUN for integrated M4–M7 routes |
