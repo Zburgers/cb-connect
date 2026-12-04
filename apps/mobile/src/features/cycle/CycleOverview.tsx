@@ -24,8 +24,10 @@ function tint(hex: string, alpha: number): string {
  * day carries a soft wash of its phase, and days ahead are lighter because
  * they are estimates. Below it: cycle length, period length, cycles logged.
  */
-export function CycleOverview({ today, periods, palette, cycleLength: configuredCycle, periodLength: configuredPeriod }: {
+export function CycleOverview({ today, periods, palette, cycleLength: configuredCycle, periodLength: configuredPeriod, estimatesAllowed }: {
   today: string;
+  /** Server-authorized: false when predictions are paused, late/uncertain or lack data. */
+  estimatesAllowed: boolean;
   periods: readonly HistoryPeriod[];
   palette: MobilePalette;
   cycleLength?: number | null;
@@ -36,7 +38,7 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
   const stats = getCycleStats(periods);
   const cycleLength = stats.cycleLength ?? configuredCycle ?? 28;
   const periodLength = stats.periodLength ?? configuredPeriod ?? 5;
-  const { leading, cells } = buildCalendarMonth({ ...cursor, today, periods, cycleLength, periodLength });
+  const { leading, cells } = buildCalendarMonth({ ...cursor, today, periods, cycleLength, periodLength, estimatesAllowed });
   const canGoForward = cursor.year * 12 + cursor.month < todayDate.getUTCFullYear() * 12 + todayDate.getUTCMonth() + 2;
   const shift = (delta: number) => setCursor(({ year, month }) => {
     const index = year * 12 + month + delta;
@@ -67,9 +69,9 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
         })}
       </View>
       <View style={styles.legend}>
-        {LEGEND.map((item) => <View key={item.phase} style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.phase[item.phase] }]} /><Text style={[styles.legendText, { color: palette.muted }]}>{item.label}</Text></View>)}
+        {(estimatesAllowed ? LEGEND : LEGEND.slice(0, 1)).map((item) => <View key={item.phase} style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.phase[item.phase] }]} /><Text style={[styles.legendText, { color: palette.muted }]}>{item.label}</Text></View>)}
       </View>
-      <Text style={[styles.footnote, { color: palette.faint }]}>Lighter days ahead are estimates.</Text>
+      <Text style={[styles.footnote, { color: palette.faint }]}>{estimatesAllowed ? "Lighter days ahead are estimates." : "Estimates are off or unavailable, so only logged days are shown."}</Text>
     </View>
     <View style={styles.stats}>
       <Stat palette={palette} value={stats.cycleLength ?? configuredCycle ?? null} label="day cycle" />

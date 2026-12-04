@@ -1,19 +1,21 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { BloomText as Text } from "../../components/BloomText";
-import type { MobilePalette } from "../../theme/tokens";
+import type { MobilePalette, PhaseKey } from "../../theme/tokens";
 import { bloomFonts } from "../../theme/typography";
 import { useMaterialPreferences } from "../../theme/useMaterialPreferences";
-import { phaseForCycleDay, ringDots } from "./cycleVisualModel";
+import { ringDotPhase, ringDots } from "./cycleVisualModel";
 
 /**
  * The cycle as a ring of day-dots in phase colours. Past days are full,
  * today is a larger ringed dot, and the days ahead are softer. Plain views,
  * no SVG; the ring fades and turns in once when it appears.
  */
-export function CycleRing({ day, length, periodLength = 5, palette, size = 216 }: {
+export function CycleRing({ day, length, phase, periodLength = 5, palette, size = 216 }: {
   day: number;
   length: number;
+  /** Authoritative phase for today from the server; today's dot always uses it. */
+  phase: PhaseKey;
   periodLength?: number;
   palette: MobilePalette;
   size?: number;
@@ -36,8 +38,8 @@ export function CycleRing({ day, length, periodLength = 5, palette, size = 216 }
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: enter, transform: [{ rotate }] }]}>
       {points.map((point, index) => {
         const n = index + 1;
-        const color = palette.phase[phaseForCycleDay(n, length, periodLength)];
         const isToday = n === today;
+        const color = palette.phase[ringDotPhase(n, today, length, phase, periodLength)];
         const d = isToday ? dot * 2.1 : dot;
         return <View key={n} style={[styles.dot, {
           width: d, height: d, borderRadius: d / 2, left: point.x - d / 2, top: point.y - d / 2,

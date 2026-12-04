@@ -5,7 +5,7 @@ import { formatLongDate, isDateOnly, phaseLabel } from "./cycleVisualModel";
 type DashboardLike = {
   isPartnerView?: boolean;
   calendarDate?: string;
-  cycleStateV1?: { phase?: unknown; cycleDay?: unknown } | null;
+  cycleStateV1?: { phase?: unknown; cycleDay?: unknown; status?: unknown } | null;
   cycleInfo?: { phase?: unknown; cycleDay?: unknown; daysUntilNextPeriod?: unknown } | null;
 } | null | undefined;
 
@@ -39,4 +39,16 @@ export function todayTitle(ring: TodayRing | null, role: "primary" | "partner"):
 export function todayEyebrow(calendarDate: string | undefined, partnerName: string | null): string {
   const date = isDateOnly(calendarDate) ? formatLongDate(calendarDate) : "Today";
   return partnerName ? `${partnerName}’s cycle · ${date}` : date;
+}
+
+/**
+ * Whether calendar phase estimates may be shown. The server's cycle state is
+ * authoritative (estimated or recorded only); paused predictions in settings
+ * always win; without the cycle-state contract, a server cycleInfo is needed.
+ */
+export function calendarEstimatesAllowed(data: DashboardLike, predictionPaused?: boolean | null): boolean {
+  if (predictionPaused) return false;
+  if (!data) return false;
+  if (data.cycleStateV1) return data.cycleStateV1.status === "estimated" || data.cycleStateV1.status === "recorded_period";
+  return Boolean(data.cycleInfo);
 }

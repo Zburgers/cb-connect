@@ -117,21 +117,27 @@ export type CalendarCell = Readonly<{
   runEnd: boolean;
 }>;
 
-export function isLoggedDay(date: string, today: string, periods: readonly HistoryPeriod[]): boolean {
+/**
+ * A closed record covers its whole range. An open record (no end yet) is
+ * observed bleeding only on its start date, matching the server read model;
+ * the following days are shown as the period phase, not as logged days.
+ */
+export function isLoggedDay(date: string, _today: string, periods: readonly HistoryPeriod[]): boolean {
   return periods.some((period) => {
     if (!isDateOnly(period.startDate) || date < period.startDate) return false;
-    const end = period.endDate ?? (period.startDate <= today ? today : period.startDate);
-    return date <= end;
+    return date <= (period.endDate ?? period.startDate);
   });
 }
 
-export function buildCalendarMonth({ year, month, today, periods, cycleLength, periodLength }: {
+export function buildCalendarMonth({ year, month, today, periods, cycleLength, periodLength, estimatesAllowed = true }: {
   year: number;
   month: number;
   today: string;
   periods: readonly HistoryPeriod[];
   cycleLength?: number | null;
   periodLength?: number | null;
+  /** False when predictions are paused, late/uncertain or lack data: only logged days are shown. */
+  estimatesAllowed?: boolean;
 }): { leading: number; cells: CalendarCell[] } {
   const length = cycleLength ?? 28;
   const bleed = periodLength ?? 5;
@@ -140,7 +146,12 @@ export function buildCalendarMonth({ year, month, today, periods, cycleLength, p
   const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const leading = (new Date(first).getUTCDay() + 6) % 7;
 
+  const lastStart = starts.at(-1) ?? null;
+  const horizon = lastStart ? addDays(lastStart, length * 2 - 1) : null;
   const phaseOn = (date: string): PhaseKey | null => {
+    if (!estimatesAllowed) return null;
+    // Never project beyond the next predicted cycle.
+    if (horizon && date > horizon) return null;
     let latest: string | null = null;
     for (const start of starts) if (start <= date) latest = start;
     if (!latest) return null;
@@ -175,8 +186,12 @@ export function buildCalendarMonth({ year, month, today, periods, cycleLength, p
   return { leading, cells };
 }
 
+/** An open record older than this is treated as an unfinished entry to fix, not an ongoing period. */
+export const STALE_OPEN_PERIOD_DAYS = 14;
+
 export type PeriodCardState =
   | Readonly<{ kind: "ongoing"; startDate: string; day: number; periodId?: string; authorityVersion?: number }>
+  | Readonly<{ kind: "stale"; startDate: string }>
   | Readonly<{ kind: "due" }>
   | Readonly<{ kind: "quiet"; nextStart: string | null }>;
 
@@ -187,6 +202,9 @@ export function getPeriodCardState({ today, periods, daysUntilNextPeriod, predic
   predictedNextPeriodStart?: string | null;
 }): PeriodCardState {
   const open = periods.find((period) => !period.endDate && period._id && isDateOnly(period.startDate) && period.startDate <= today);
+  if (open && daysBetween(today, open.startDate) + 1 > STALE_OPEN_PERIOD_DAYS) {
+    return { kind: "stale", startDate: open.startDate };
+  }
   if (open) {
     return {
       kind: "ongoing",
@@ -207,6 +225,16 @@ export function findOverlap(start: string, end: string, today: string, periods: 
     const periodEnd = period.endDate ?? (period.startDate <= today ? today : period.startDate);
     return start <= periodEnd && end >= period.startDate;
   }) ?? null;
+}
+
+/**
+ * Phase colour for ring dot `n`. Today always shows the server's phase; a
+ * recorded period longer than the default keeps every bleed day in period colour.
+ */
+export function ringDotPhase(n: number, today: number, length: number, phase: PhaseKey, periodLength: number): PhaseKey {
+  if (n === today) return phase;
+  const bleed = phase === "menstruation" ? Math.max(periodLength, today) : periodLength;
+  return phaseForCycleDay(n, length, bleed);
 }
 
 /** Dot positions for the cycle ring, clockwise from 12 o'clock. */

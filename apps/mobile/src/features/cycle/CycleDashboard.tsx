@@ -120,7 +120,7 @@ export function CycleDashboardView({ model, data, palette }: {
       <Text accessibilityRole="header" style={[bloomType.display, { color: palette.foreground }]}>{todayTitle(ring, model.role)}</Text>
     </View>
     {model.role === "primary" && isDateOnly(data.calendarDate) ? <PeriodCard palette={palette} today={data.calendarDate} daysUntilNextPeriod={data.cycleInfo?.daysUntilNextPeriod} predictedNextPeriodStart={data.cycleInfo?.predictedNextPeriodStart} /> : null}
-    {ring ? <CycleRing day={ring.day} length={ring.length} palette={palette} /> : null}
+    {ring ? <CycleRing day={ring.day} length={ring.length} phase={ring.phase} palette={palette} /> : null}
     {model.message ? <BloomNotice palette={palette}>{model.message}</BloomNotice> : null}
     {model.state ? <CycleCardView card={model.state} palette={palette} hero={!ring} /> : null}
     {model.prediction ? <CycleCardView card={model.prediction} palette={palette} /> : null}

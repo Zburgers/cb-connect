@@ -94,6 +94,21 @@ export function PeriodCardView({ state, palette, busy, online, error, done, onSt
     </View>;
   }
 
+  if (state.kind === "stale") {
+    return <View accessibilityLabel="Unfinished period entry" style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Text style={[bloomType.label, { color: palette.accentInk }]}>{`STILL OPEN SINCE ${formatShortDate(state.startDate).toUpperCase()}`}</Text>
+      <Text accessibilityRole="header" style={[styles.quietTitle, { color: palette.foreground }]}>Did that period end?</Text>
+      <Text style={[bloomType.caption, { color: palette.muted }]}>Add its end date so your cycle and estimates stay accurate.</Text>
+      <View style={styles.row}>
+        <Link href="/(app)/log" asChild>
+          <Pressable accessibilityRole="button" accessibilityLabel="Fix period dates" style={StyleSheet.flatten([styles.solid, { backgroundColor: palette.accent }])}>
+            <Text style={[bloomType.button, { color: palette.onAccent }]}>Fix dates</Text>
+          </Pressable>
+        </Link>
+      </View>
+    </View>;
+  }
+
   if (state.kind === "ongoing") {
     return <View accessibilityLabel={`Period day ${state.day}`} style={[styles.card, { backgroundColor: palette.highlight, borderColor: palette.border }]}>
       <Text style={[bloomType.label, { color: palette.accentInk }]}>{`PERIOD · STARTED ${formatShortDate(state.startDate).toUpperCase()}`}</Text>

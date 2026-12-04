@@ -4,8 +4,8 @@ vi.mock("expo-blur", () => ({ BlurView: "BlurView" }));
 vi.mock("expo-linear-gradient", () => ({ LinearGradient: "LinearGradient" }));
 vi.mock("react-native", () => ({ StyleSheet: { create: <T,>(s: T) => s, absoluteFill: {} }, Animated: {}, Easing: {}, Modal: "Modal", Platform: { OS: "android", Version: 36 }, Pressable: "Pressable", View: "View", Text: "Text", useWindowDimensions: () => ({ width: 390, height: 844 }), AccessibilityInfo: {} }));
 
-import { addDays, buildCalendarMonth, daysBetween, findOverlap, formatRange, getCycleStats, getPeriodCardState, phaseForCycleDay, ringDots } from "./cycleVisualModel";
-import { ringFromDashboard, todayEyebrow, todayTitle } from "./todayModel";
+import { ringDotPhase, addDays, buildCalendarMonth, daysBetween, findOverlap, formatRange, getCycleStats, getPeriodCardState, phaseForCycleDay, ringDots } from "./cycleVisualModel";
+import { calendarEstimatesAllowed, ringFromDashboard, todayEyebrow, todayTitle } from "./todayModel";
 import { getMoodPresentation, phaseFromDashboard, TOGETHER_BOOST } from "../../components/moodModel";
 import { getDockActionKind, getDockRoutes } from "../../navigation/dockRoutes";
 import { placeReactionPicker } from "../chat/ReactionPicker";
@@ -55,6 +55,31 @@ describe("cycle visual model", () => {
     expect(nov.cells[11]).toMatchObject({ runEnd: true });
   });
 
+  it("shows no estimated phases when the server does not allow estimates, and stops after the next cycle", () => {
+    const off = buildCalendarMonth({ year: 2026, month: 11, today: "2026-12-04", periods, cycleLength: 29, periodLength: 5, estimatesAllowed: false });
+    expect(off.cells.every((cell) => cell.phase === null && !cell.logged)).toBe(true);
+    const nov = buildCalendarMonth({ year: 2026, month: 10, today: "2026-12-04", periods, cycleLength: 29, periodLength: 5, estimatesAllowed: false });
+    expect(nov.cells.filter((cell) => cell.phase !== null).every((cell) => cell.logged)).toBe(true);
+    const feb = buildCalendarMonth({ year: 2027, month: 1, today: "2026-12-04", periods, cycleLength: 29, periodLength: 5 });
+    expect(feb.cells.every((cell) => cell.phase === null)).toBe(true);
+    expect(calendarEstimatesAllowed({ cycleStateV1: { status: "prediction_paused", phase: null } })).toBe(false);
+    expect(calendarEstimatesAllowed({ cycleStateV1: { status: "late_or_uncertain", phase: null } })).toBe(false);
+    expect(calendarEstimatesAllowed({ cycleStateV1: { status: "estimated", phase: "luteal" } })).toBe(true);
+    expect(calendarEstimatesAllowed({ cycleStateV1: null, cycleInfo: { phase: "luteal" } })).toBe(true);
+    expect(calendarEstimatesAllowed({ cycleStateV1: null, cycleInfo: { phase: "luteal" } }, true)).toBe(false);
+    expect(calendarEstimatesAllowed({ cycleStateV1: null, cycleInfo: null })).toBe(false);
+  });
+
+  it("treats an open record as logged only on its start date", () => {
+    const open = [{ _id: "o", startDate: "2026-10-01" }];
+    const oct = buildCalendarMonth({ year: 2026, month: 9, today: "2026-12-04", periods: open, cycleLength: 29, periodLength: 5 });
+    expect(oct.cells.filter((cell) => cell.logged).map((cell) => cell.day)).toEqual([1]);
+    expect(oct.cells[1]).toMatchObject({ logged: false, phase: "menstruation" });
+    const dec = buildCalendarMonth({ year: 2026, month: 11, today: "2026-12-04", periods: open, cycleLength: 29, periodLength: 5 });
+    expect(dec.cells.some((cell) => cell.logged)).toBe(false);
+    expect(getPeriodCardState({ today: "2026-12-04", periods: open })).toEqual({ kind: "stale", startDate: "2026-10-01" });
+  });
+
   it("shows ongoing, due and quiet period-card states", () => {
     expect(getPeriodCardState({ today: "2026-12-04", periods: [{ _id: "x", authorityVersion: 2, startDate: "2026-12-03" }, ...periods] }))
       .toEqual({ kind: "ongoing", startDate: "2026-12-03", day: 2, periodId: "x", authorityVersion: 2 });
@@ -66,6 +91,13 @@ describe("cycle visual model", () => {
     expect(findOverlap("2026-11-02", "2026-11-09", "2026-12-04", periods)?._id).toBe("c");
     expect(findOverlap("2026-10-20", "2026-10-24", "2026-12-04", periods)).toBeNull();
     expect(findOverlap("2026-12-02", "2026-12-02", "2026-12-04", [{ _id: "open", startDate: "2026-12-01" }])?._id).toBe("open");
+  });
+
+  it("colours today's ring dot with the server phase, including a 7-day period", () => {
+    expect(ringDotPhase(7, 7, 29, "menstruation", 5)).toBe("menstruation");
+    expect(ringDotPhase(6, 7, 29, "menstruation", 5)).toBe("menstruation");
+    expect(ringDotPhase(8, 7, 29, "menstruation", 5)).toBe("follicular");
+    expect(ringDotPhase(20, 20, 29, "luteal", 5)).toBe("luteal");
   });
 
   it("places ring dots clockwise from twelve o'clock", () => {
