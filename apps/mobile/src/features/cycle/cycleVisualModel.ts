@@ -6,11 +6,15 @@ import type { PhaseKey } from "../../theme/tokens";
  * in UTC so a device timezone can never shift a day.
  */
 
+export type CertaintyLabel = "exact" | "approximate" | "legacy_unknown";
+
 export type HistoryPeriod = Readonly<{
   _id?: string;
   authorityVersion?: number;
   startDate: string;
   endDate?: string;
+  /** Server read label (getCycleFactReadLabel). Absent means exact. */
+  certainty?: CertaintyLabel;
 }>;
 
 const DAY_MS = 86_400_000;
@@ -111,6 +115,8 @@ export type CalendarCell = Readonly<{
   day: number;
   phase: PhaseKey | null;
   logged: boolean;
+  /** Certainty of the record covering a logged day; only "exact" is drawn as observed bleeding. */
+  certainty: CertaintyLabel | null;
   estimate: boolean;
   today: boolean;
   runStart: boolean;
@@ -122,11 +128,21 @@ export type CalendarCell = Readonly<{
  * observed bleeding only on its start date, matching the server read model;
  * the following days are shown as the period phase, not as logged days.
  */
-export function isLoggedDay(date: string, _today: string, periods: readonly HistoryPeriod[]): boolean {
-  return periods.some((period) => {
-    if (!isDateOnly(period.startDate) || date < period.startDate) return false;
-    return date <= (period.endDate ?? period.startDate);
-  });
+export function isLoggedDay(date: string, today: string, periods: readonly HistoryPeriod[]): boolean {
+  return loggedCertainty(date, today, periods) !== null;
+}
+
+const CERTAINTY_RANK: Record<CertaintyLabel, number> = { exact: 2, approximate: 1, legacy_unknown: 0 };
+
+/** Most certain label among records covering `date`, or null when none do. */
+export function loggedCertainty(date: string, _today: string, periods: readonly HistoryPeriod[]): CertaintyLabel | null {
+  let best: CertaintyLabel | null = null;
+  for (const period of periods) {
+    if (!isDateOnly(period.startDate) || date < period.startDate || date > (period.endDate ?? period.startDate)) continue;
+    const label = period.certainty ?? "exact";
+    if (best === null || CERTAINTY_RANK[label] > CERTAINTY_RANK[best]) best = label;
+  }
+  return best;
 }
 
 export function buildCalendarMonth({ year, month, today, periods, cycleLength, periodLength, estimatesAllowed = true }: {
@@ -164,19 +180,22 @@ export function buildCalendarMonth({ year, month, today, periods, cycleLength, p
   for (let day = 1; day <= days; day += 1) {
     const date = fromUtcDay(Date.UTC(year, month, day));
     const column = (leading + day - 1) % 7;
-    const logged = isLoggedDay(date, today, periods);
+    const certainty = loggedCertainty(date, today, periods);
+    const logged = certainty !== null;
     const phase = logged ? "menstruation" : phaseOn(date);
     const prev = addDays(date, -1);
     const next = addDays(date, 1);
     const sameRun = (other: string) => {
-      const otherLogged = isLoggedDay(other, today, periods);
-      return otherLogged === logged && (logged || (otherLogged ? "menstruation" : phaseOn(other)) === phase);
+      const otherCertainty = loggedCertainty(other, today, periods);
+      if ((otherCertainty !== null) !== logged) return false;
+      return logged ? otherCertainty === certainty : phaseOn(other) === phase;
     };
     cells.push({
       date,
       day,
       phase,
       logged,
+      certainty,
       estimate: date > today,
       today: date === today,
       runStart: column === 0 || day === 1 || !sameRun(prev),

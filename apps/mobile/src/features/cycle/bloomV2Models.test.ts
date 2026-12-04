@@ -70,6 +70,20 @@ describe("cycle visual model", () => {
     expect(calendarEstimatesAllowed({ cycleStateV1: null, cycleInfo: null })).toBe(false);
   });
 
+  it("keeps approximate and legacy records distinct from exact observations", () => {
+    const mixed = [
+      { _id: "e", startDate: "2026-11-02", endDate: "2026-11-04", certainty: "exact" as const },
+      { _id: "a", startDate: "2026-11-10", endDate: "2026-11-12", certainty: "approximate" as const },
+      { _id: "l", startDate: "2026-11-20", endDate: "2026-11-21", certainty: "legacy_unknown" as const },
+    ];
+    const nov = buildCalendarMonth({ year: 2026, month: 10, today: "2026-12-04", periods: mixed, cycleLength: 29, periodLength: 5, estimatesAllowed: false });
+    const day = (n: number) => nov.cells[n - 1]!;
+    expect(day(3)).toMatchObject({ logged: true, certainty: "exact" });
+    expect(day(11)).toMatchObject({ logged: true, certainty: "approximate" });
+    expect(day(20)).toMatchObject({ logged: true, certainty: "legacy_unknown" });
+    expect(day(15)).toMatchObject({ logged: false, certainty: null });
+  });
+
   it("treats an open record as logged only on its start date", () => {
     const open = [{ _id: "o", startDate: "2026-10-01" }];
     const oct = buildCalendarMonth({ year: 2026, month: 9, today: "2026-12-04", periods: open, cycleLength: 29, periodLength: 5 });

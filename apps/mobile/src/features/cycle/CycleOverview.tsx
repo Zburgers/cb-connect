@@ -57,19 +57,22 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
         {Array.from({ length: leading }, (_, index) => <View key={`b${index}`} style={styles.cell} />)}
         {cells.map((cell) => {
           const color = cell.phase ? palette.phase[cell.phase] : null;
-          const background = cell.logged ? palette.phase.menstruation : color ? tint(color, cell.estimate ? 0.13 : 0.26) : "transparent";
-          const textColor = cell.logged ? "#FFFFFF" : cell.phase === "menstruation" ? palette.accentInk : cell.estimate ? palette.faint : palette.foreground;
-          return <View key={cell.date} accessible accessibilityLabel={`${cell.day}${cell.today ? ", today" : ""}${cell.logged ? ", period logged" : cell.phase ? `, ${cell.phase === "ovulation" ? "estimated ovulation window" : `${cell.estimate ? "estimated " : ""}${LEGEND.find((item) => item.phase === cell.phase)?.label.toLowerCase()}`}` : ""}`}
+          const exact = cell.logged && cell.certainty === "exact";
+          const background = exact ? palette.phase.menstruation : cell.logged ? tint(palette.phase.menstruation, 0.5) : color ? tint(color, cell.estimate ? 0.13 : 0.26) : "transparent";
+          const textColor = exact ? "#FFFFFF" : cell.logged || cell.phase === "menstruation" ? palette.accentInk : cell.estimate ? palette.faint : palette.foreground;
+          const loggedLabel = cell.certainty === "approximate" ? ", period recorded, date approximate" : cell.certainty === "legacy_unknown" ? ", period recorded, needs review" : ", period logged";
+          return <View key={cell.date} accessible accessibilityLabel={`${cell.day}${cell.today ? ", today" : ""}${cell.logged ? loggedLabel : cell.phase ? `, ${cell.phase === "ovulation" ? "estimated ovulation window" : `${cell.estimate ? "estimated " : ""}${LEGEND.find((item) => item.phase === cell.phase)?.label.toLowerCase()}`}` : ""}`}
             style={[styles.cell, { backgroundColor: background },
               cell.runStart ? styles.capStart : null, cell.runEnd ? styles.capEnd : null]}>
-            <View style={[styles.dayBubble, cell.today ? { borderWidth: 2, borderColor: cell.logged ? "#FFFFFF" : palette.foreground } : null]}>
-              <Text allowFontScaling={false} style={[styles.dayText, { color: textColor, fontFamily: cell.today || cell.logged ? bloomFonts.semibold : bloomFonts.regular }]}>{cell.day}</Text>
+            <View style={[styles.dayBubble, cell.today ? { borderWidth: 2, borderColor: exact ? "#FFFFFF" : palette.foreground } : null]}>
+              <Text allowFontScaling={false} style={[styles.dayText, { color: textColor, fontFamily: cell.today || exact ? bloomFonts.semibold : bloomFonts.regular }]}>{cell.day}</Text>
             </View>
           </View>;
         })}
       </View>
       <View style={styles.legend}>
         {(estimatesAllowed ? LEGEND : LEGEND.slice(0, 1)).map((item) => <View key={item.phase} style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.phase[item.phase] }]} /><Text style={[styles.legendText, { color: palette.muted }]}>{item.label}</Text></View>)}
+        {cells.some((cell) => cell.logged && cell.certainty !== "exact") ? <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: tint(palette.phase.menstruation, 0.5) }]} /><Text style={[styles.legendText, { color: palette.muted }]}>Recorded, not exact</Text></View> : null}
       </View>
       <Text style={[styles.footnote, { color: palette.faint }]}>{estimatesAllowed ? "Phases are calendar estimates and do not confirm ovulation. Lighter days ahead are further out." : "Estimates are off or unavailable, so only logged days are shown."}</Text>
     </View>
