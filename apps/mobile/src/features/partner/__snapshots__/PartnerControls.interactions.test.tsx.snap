@@ -4,14 +4,54 @@ exports[`PartnerControls interactions > presents primary sharing controls separa
 {
   "partnerControls": [
     {
+      "label": "Back",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
       "label": undefined,
       "role": "header",
       "type": "Text",
     },
     {
-      "label": "Partner activity: Checking recent activity…",
+      "label": "Partner activity: Not here recently",
       "role": undefined,
       "type": "Text",
+    },
+    {
+      "label": "Nickname",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": "Together since",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": "Close A private nickname",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": undefined,
+      "role": "header",
+      "type": "Text",
+    },
+    {
+      "label": "Private partner nickname",
+      "role": undefined,
+      "type": "TextInput",
+    },
+    {
+      "label": "Save nickname",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": "Close Together since",
+      "role": "button",
+      "type": "Pressable",
     },
     {
       "label": undefined,
@@ -37,88 +77,33 @@ exports[`PartnerControls interactions > presents primary sharing controls separa
       "label": "Save relationship date",
       "role": "button",
       "type": "Pressable",
-    },
-    {
-      "label": undefined,
-      "role": "header",
-      "type": "Text",
-    },
-    {
-      "label": "Private partner nickname",
-      "role": undefined,
-      "type": "TextInput",
-    },
-    {
-      "label": "Save nickname",
-      "role": "button",
-      "type": "Pressable",
-    },
-    {
-      "label": undefined,
-      "role": "header",
-      "type": "Text",
-    },
-    {
-      "label": undefined,
-      "role": "progressbar",
-      "type": "Text",
     },
   ],
   "primaryControls": [
     {
+      "label": "Back",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
       "label": undefined,
       "role": "header",
       "type": "Text",
     },
     {
-      "label": "Partner activity: No recent activity",
+      "label": "Partner activity: Not here recently",
       "role": undefined,
       "type": "Text",
     },
     {
-      "label": undefined,
-      "role": "header",
-      "type": "Text",
-    },
-    {
-      "label": undefined,
-      "role": "text",
-      "type": "Text",
-    },
-    {
-      "label": "Relationship date: 2020-01-01",
+      "label": "Nickname",
       "role": "button",
       "type": "Pressable",
     },
     {
-      "label": "Clear Relationship date",
+      "label": "Together since",
       "role": "button",
       "type": "Pressable",
-    },
-    {
-      "label": "Save relationship date",
-      "role": "button",
-      "type": "Pressable",
-    },
-    {
-      "label": undefined,
-      "role": "header",
-      "type": "Text",
-    },
-    {
-      "label": "Private partner nickname",
-      "role": undefined,
-      "type": "TextInput",
-    },
-    {
-      "label": "Save nickname",
-      "role": "button",
-      "type": "Pressable",
-    },
-    {
-      "label": undefined,
-      "role": "header",
-      "type": "Text",
     },
     {
       "label": "Cycle phase",
@@ -137,6 +122,56 @@ exports[`PartnerControls interactions > presents primary sharing controls separa
     },
     {
       "label": "Revoke partner access",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": "Close A private nickname",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": undefined,
+      "role": "header",
+      "type": "Text",
+    },
+    {
+      "label": "Private partner nickname",
+      "role": undefined,
+      "type": "TextInput",
+    },
+    {
+      "label": "Save nickname",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": "Close Together since",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": undefined,
+      "role": "header",
+      "type": "Text",
+    },
+    {
+      "label": undefined,
+      "role": "text",
+      "type": "Text",
+    },
+    {
+      "label": "Relationship date: 2020-01-01",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": "Clear Relationship date",
+      "role": "button",
+      "type": "Pressable",
+    },
+    {
+      "label": "Save relationship date",
       "role": "button",
       "type": "Pressable",
     },

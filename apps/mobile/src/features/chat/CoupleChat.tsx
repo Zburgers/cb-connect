@@ -1,18 +1,23 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePaginatedQuery, useMutation, useConvexConnectionState } from "convex/react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { api } from "../../convex/api";
 import { mobileColors, type PhaseKey } from "../../theme/tokens";
-import { ReactionBadges, ReactionPicker, REACTIONS, type ReactionAnchor } from "./ReactionPicker";
-import { bloomType } from "../../theme/typography";
-import { BloomPanel, BloomNotice } from "../../components/BloomPanel";
+import { ReactionBadges, ReactionPicker, type ReactionAnchor } from "./ReactionPicker";
+import { bloomFonts } from "../../theme/typography";
 import { BloomText as Text } from "../../components/BloomText";
+import { DOCK_CLEARANCE } from "../../components/bloomDockModel";
+import { useMaterialPreferences } from "../../theme/useMaterialPreferences";
+import { Chip, GlassPanel } from "../../ui/bloom";
+import { DEV_ACTION } from "../../dev/devNav";
+import { NUDGE_OPTIONS } from "../home/HomeModel";
+import { NUDGE_LABELS } from "../home/HomeNudges";
+import { showToast } from "../../components/Toast";
 import { latestUnreadPartnerMessage, orderMessagesForDisplay } from "../partner/partnerAccess";
 
-const QUICK_COMPOSE = ["Thinking of you.", "Want me to handle dinner?", "I am here. No pressure to explain."];
-
-export function CoupleChat({ dark = false, relationshipGeneration, phase = null }: { dark?: boolean; relationshipGeneration: string; phase?: PhaseKey | null }): React.JSX.Element {
+export function CoupleChat({ dark = false, relationshipGeneration, phase = null, partnerName = "your partner" }: { dark?: boolean; relationshipGeneration: string; phase?: PhaseKey | null; partnerName?: string }): React.JSX.Element {
   const palette = dark ? mobileColors.dark : mobileColors.light;
   const reactionTint = phase ? palette.phase[phase] : palette.accent;
   const [picker, setPicker] = useState<{ id: string; anchor: ReactionAnchor; mine: string[] } | null>(null);
@@ -26,14 +31,35 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null 
   const sendMessage = useMutation(api.mutations.messages.send);
   const reactToMessage = useMutation(api.mutations.messages.react);
   const clearThread = useMutation(api.mutations.messages.clear);
+  const sendNudgeMutation = useMutation(api.mutations.nudges.send);
+  const { reduceTransparency } = useMaterialPreferences();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const keyboardVisible = keyboardHeight > 0;
+  // The composer rides the keyboard on the native thread with iOS's keyboard curve.
+  const lift = useRef(new Animated.Value(0)).current;
+  const [nudging, setNudging] = useState<string | null>(null);
+  const [nudged, setNudged] = useState<string | null>(null);
+  useEffect(() => {
+    // iOS: follow the keyboard's height and timing. Android resizes the window itself.
+    const move = (to: number, duration?: number) => Animated.timing(lift, {
+      toValue: to, duration: duration && duration > 0 ? duration : 250,
+      easing: Easing.bezier(0.17, 0.59, 0.4, 0.77), useNativeDriver: true,
+    }).start();
+    const subs = Platform.OS === "ios" ? [
+      Keyboard.addListener("keyboardWillShow", (event) => { move(-(event.endCoordinates.height + 8 - (DOCK_CLEARANCE - 22)), event.duration); setKeyboardHeight(event.endCoordinates.height); }),
+      Keyboard.addListener("keyboardWillHide", (event) => { move(0, event.duration); setKeyboardHeight(0); }),
+    ] : [
+      Keyboard.addListener("keyboardDidShow", () => setKeyboardHeight(1)),
+      Keyboard.addListener("keyboardDidHide", () => setKeyboardHeight(0)),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, []);
   const markDelivered = useMutation(api.mutations.messages.markDelivered);
   const markReadThrough = useMutation(api.mutations.messages.markReadThrough);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [isAtBottom, setIsAtBottom] = useState(false);
   const connectedRef = useRef(connected);
   connectedRef.current = connected;
@@ -88,13 +114,15 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null 
     }
   }
 
-  function insertEmoji(emoji: string) {
-    const { start, end } = selection;
-    const next = draft.slice(0, start) + emoji + draft.slice(end);
-    if (next.length > 500) return;
-    setDraft(next);
-    setSelection({ start: start + emoji.length, end: start + emoji.length });
+  async function sendNudge(emoji: string) {
+    if (!connected || nudging) return;
+    setNudging(emoji); setError(null);
+    try { await sendNudgeMutation({ emoji }); setNudged(emoji); showToast(`Sent · ${NUDGE_LABELS[emoji as keyof typeof NUDGE_LABELS] ?? "nudge"}`); setTimeout(() => setNudged((current) => current === emoji ? null : current), 1800); }
+    catch { setError("Nudge not sent. Try again."); }
+    finally { setNudging(null); }
   }
+
+
 
   function confirmClearThread() {
     if (!connected || clearing) return;
@@ -118,46 +146,26 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null 
     ]);
   }
 
+  const lastMine = messages.filter((message) => message.isMine).at(-1)?._id;
+  // iOS keeps the composer anchored above the dock and lifts it with `lift`; Android's window resizes.
+  const composerBottom = Platform.OS === "android" && keyboardVisible ? 8 : DOCK_CLEARANCE - 22;
+  const listBottom = keyboardVisible ? (Platform.OS === "ios" ? keyboardHeight + 8 : 8) : DOCK_CLEARANCE - 22;
+
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}>
-    <View style={[styles.container, { backgroundColor: "transparent", paddingBottom: 12 }]}>
-      <View style={styles.header}>
-        <View style={styles.titleGroup}>
-          <Text accessibilityRole="header" style={[bloomType.display, { color: palette.foreground }]}>Chat</Text>
-        </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={clearing ? "Clearing chat" : "Clear chat"}
-        accessibilityState={{ disabled: !connected || clearing }}
-        disabled={!connected || clearing}
-        onPress={confirmClearThread}
-        style={[styles.clearButton, { borderColor: palette.outline }]}
-      >
-        <Text style={[bloomType.caption, { color: palette.muted }]}>{clearing ? "Clearing…" : "Clear chat"}</Text>
-      </Pressable>
-      </View>
-      {!connected ? (
-        <BloomNotice palette={palette} alert>Reconnect before sending. Messages are not queued offline.</BloomNotice>
-      ) : null}
-      {status === "CanLoadMore" ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Load older messages"
-          onPress={() => loadMore(40)}
-          style={styles.secondaryButton}
-        >
-          <Text style={{ color: palette.foreground }}>Load older messages</Text>
-        </Pressable>
-      ) : status === "LoadingMore" ? (
-        <Text accessibilityRole="progressbar" accessibilityLiveRegion="polite" style={{ color: palette.muted }}>
-          Loading older messages…
-        </Text>
-      ) : null}
+    <View style={styles.fill}>
+    <View style={styles.container}>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.nudgeScroll} contentContainerStyle={styles.nudges}>
+        {NUDGE_OPTIONS.map(({ emoji, message }) => (
+          <Chip key={emoji} palette={palette} label={`${emoji} ${NUDGE_LABELS[emoji]}`} accessibilityLabel={`Send nudge: ${message}`} disabled={!connected || nudging !== null}
+            selected={nudged === emoji} onPress={() => void sendNudge(emoji)} />
+        ))}
+      </ScrollView>
       <ScrollView
         ref={scrollRef}
         accessibilityLabel="Couple chat messages"
         style={styles.messages}
-        contentContainerStyle={styles.messageList}
+        contentContainerStyle={[styles.messageList, { paddingBottom: listBottom + 70 }]}
+        keyboardDismissMode="interactive"
         onLayout={({ nativeEvent }) => {
           viewportHeight.current = nativeEvent.layout.height;
           if (hasMeasuredContent.current && contentHeight.current <= viewportHeight.current + 2) {
@@ -185,80 +193,69 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null 
         }}
         scrollEventThrottle={16}
       >
-        <Text style={[bloomType.caption, { color: palette.muted }]}>A private conversation between you and your partner</Text>
-        {messages.map((message) => (
-          <MessageBubble
-            key={message._id}
-            message={message}
-            palette={palette}
-            reactionTint={reactionTint}
-            onReact={(emoji) => void reactToMessage({ messageId: message._id, emoji }).catch(() => {
-              setError("Reaction not saved. Try again.");
-            })}
-            onOpenReactions={(anchor) => setPicker({ id: message._id, anchor, mine: message.reactions.filter((entry) => entry.isMine).map((entry) => entry.emoji) })}
-          />
-        ))}
-        {messages.length === 0 && status !== "LoadingFirstPage" ? (
-          <BloomPanel palette={palette} variant="sage"><Text style={[bloomType.body, { color: palette.foreground }]}>Start a private conversation. Messages stay between you and your partner.</Text></BloomPanel>
-        ) : null}
-      </ScrollView>
-      <ScrollView accessibilityLabel="Message controls" style={styles.controls} contentContainerStyle={styles.controlContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets nestedScrollEnabled>
-      {error ? <BloomNotice palette={palette} alert>{error}</BloomNotice> : null}
-      <ScrollView horizontal keyboardShouldPersistTaps="handled" style={styles.quickScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickCompose}>
-        {QUICK_COMPOSE.map((suggestion) => (
-          <Pressable
-            key={suggestion}
-            accessibilityRole="button"
-            accessibilityLabel={`Compose ${suggestion}`}
-            onPress={() => { setDraft(suggestion); setSelection({ start: suggestion.length, end: suggestion.length }); }}
-            style={[styles.quickChip, { borderColor: palette.outline, backgroundColor: palette.surface }]}
-          >
-            <Text style={{ color: palette.foreground }}>{suggestion}</Text>
+        {status === "CanLoadMore" ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Load older messages" onPress={() => loadMore(40)} style={styles.older}>
+            <Text style={[styles.daySep, { color: palette.accent }]}>Load older messages</Text>
           </Pressable>
-        ))}
+        ) : status === "LoadingMore" ? (
+          <Text accessibilityRole="progressbar" accessibilityLiveRegion="polite" style={[styles.daySep, { color: palette.faint }]}>Loading older messages…</Text>
+        ) : null}
+        {messages.map((message, index) => {
+          const day = dayLabel(message.createdAt);
+          const previous = index > 0 ? dayLabel(messages[index - 1]!.createdAt) : null;
+          return <View key={message._id}>
+            {day !== previous ? <Text style={[styles.daySep, { color: palette.faint }]}>{day}</Text> : null}
+            <MessageBubble
+              message={message}
+              palette={palette}
+              reactionTint={reactionTint}
+              showStatus={message._id === lastMine}
+              onReact={(emoji) => void reactToMessage({ messageId: message._id, emoji }).catch(() => {
+                setError("Reaction not saved. Try again.");
+              })}
+              onOpenReactions={(anchor) => setPicker({ id: message._id, anchor, mine: message.reactions.filter((entry) => entry.isMine).map((entry) => entry.emoji) })}
+            />
+          </View>;
+        })}
+        {messages.length === 0 && status !== "LoadingFirstPage" ? (
+          <Text style={[styles.empty, { color: palette.muted }]}>Start a private conversation. Messages stay between the two of you.</Text>
+        ) : null}
+        {messages.length > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={clearing ? "Clearing chat" : "Clear chat"} accessibilityState={{ disabled: !connected || clearing }}
+          disabled={!connected || clearing} onPress={confirmClearThread} style={styles.older}>
+          <Text style={[styles.clearText, { color: palette.faint }]}>{clearing ? "Clearing…" : "Clear chat for both of us"}</Text>
+        </Pressable> : null}
       </ScrollView>
-      <View style={styles.composer}>
-        <TextInput
-          accessibilityLabel="Write a private message"
-          maxLength={500}
-          multiline
-          onChangeText={setDraft}
-          onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
-          placeholder="Write a message"
-          selection={selection}
-          style={[styles.input, bloomType.body, { color: palette.foreground, borderColor: palette.controlBorder, backgroundColor: palette.surface }]}
-          value={draft}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={showEmojiPicker ? "Hide emoji picker" : "Add emoji"}
-          accessibilityState={{ expanded: showEmojiPicker }}
-          onPress={() => setShowEmojiPicker((visible) => !visible)}
-          style={styles.emojiToggle}
-        >
-          <Text style={{ color: palette.foreground }}>😊</Text>
-        </Pressable>
-      </View>
-      {showEmojiPicker ? (
-        <View accessibilityLabel="Emoji input" style={styles.emojiPicker}>
-          {REACTIONS.map((emoji) => (
-            <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`Insert ${emoji}`} onPress={() => insertEmoji(emoji)} style={styles.reactionButton}>
-              <Text style={{ color: palette.foreground }}>{emoji}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={sending ? "Sending message" : "Send message"}
-        accessibilityState={{ disabled: !connected || !draft.trim() || sending }}
-        disabled={!connected || !draft.trim() || sending}
-        onPress={() => void handleSend()}
-        style={[styles.sendButton, { backgroundColor: palette.accent, borderColor: palette.accent, opacity: connected && draft.trim() && !sending ? 1 : 0.5 }]}
-      >
-        <Text style={[bloomType.button, { color: palette.onAccent }]}>{sending ? "Sending…" : "Send"}</Text>
-      </Pressable>
-      </ScrollView>
+
+      <Animated.View style={[styles.composerWrap, { bottom: composerBottom, transform: [{ translateY: Platform.OS === "ios" ? lift : 0 }] }]}>
+        {error ? <Text accessibilityRole="alert" style={[styles.error, { color: palette.accentInk, backgroundColor: palette.card }]}>{error}</Text> : null}
+        {!connected ? <Text style={[styles.error, { color: palette.muted, backgroundColor: palette.card }]}>Reconnect before sending. Messages are not queued offline.</Text> : null}
+
+        <GlassPanel dark={dark} palette={palette} radius={26} reduceTransparency={reduceTransparency} style={styles.composer}>
+
+          <TextInput
+            autoFocus={__DEV__ && DEV_ACTION === "focus-composer"}
+            accessibilityLabel="Write a private message"
+            maxLength={500}
+            multiline
+            onChangeText={setDraft}
+            placeholder={`Message ${partnerName}`}
+            placeholderTextColor={palette.faint}
+            style={[styles.input, { color: palette.foreground }]}
+            value={draft}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={sending ? "Sending message" : "Send message"}
+            accessibilityState={{ disabled: !connected || !draft.trim() || sending }}
+            disabled={!connected || !draft.trim() || sending}
+            onPress={() => void handleSend()}
+            hitSlop={8}
+            style={({ pressed }) => [styles.send, { opacity: connected && draft.trim() && !sending ? 1 : 0.35, transform: [{ scale: pressed ? 0.88 : 1 }] }]}
+          >
+            <Ionicons name={draft.trim() ? "paper-plane" : "paper-plane-outline"} size={22} color={palette.accent} />
+          </Pressable>
+        </GlassPanel>
+      </Animated.View>
     </View>
     <ReactionPicker anchor={picker?.anchor ?? null} palette={palette} dark={dark} mine={picker?.mine ?? []} onClose={() => setPicker(null)}
       onPick={(emoji) => {
@@ -266,13 +263,29 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null 
         setPicker(null);
         if (target) void reactToMessage({ messageId: target.id as never, emoji }).catch(() => setError("Reaction not saved. Try again."));
       }} />
-    </KeyboardAvoidingView>
+    </View>
   );
+}
+
+function dayLabel(at: number | undefined): string {
+  if (typeof at !== "number") return "";
+  const date = new Date(at);
+  const today = new Date();
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((start(today) - start(date)) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
+function timeLabel(at: number): string {
+  return new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 type ChatMessage = {
   _id: string;
   body: string;
+  createdAt: number;
   isMine: boolean;
   senderName: string;
   readAt?: number | null;
@@ -281,7 +294,8 @@ type ChatMessage = {
 };
 
 /** One bubble. Long-press (or the accessibility action) opens the glass reaction picker above it. */
-function MessageBubble({ message, palette, reactionTint, onReact, onOpenReactions }: {
+function MessageBubble({ message, palette, reactionTint, onReact, onOpenReactions, showStatus }: {
+  showStatus: boolean;
   message: ChatMessage;
   palette: typeof mobileColors.light | typeof mobileColors.dark;
   reactionTint: string;
@@ -303,42 +317,43 @@ function MessageBubble({ message, palette, reactionTint, onReact, onOpenReaction
       accessibilityActions={[{ name: "react", label: "Add a reaction" }]}
       onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "react") open(); }}
       style={({ pressed }) => [styles.message, {
-        backgroundColor: message.isMine ? palette.highlight : palette.surface,
-        borderColor: palette.outline,
-        borderBottomRightRadius: message.isMine ? 8 : 22,
-        borderBottomLeftRadius: message.isMine ? 22 : 8,
+        backgroundColor: message.isMine ? palette.bubbleMine : palette.card,
+        borderColor: message.isMine ? palette.bubbleMine : palette.rule,
+        borderBottomRightRadius: message.isMine ? 6 : 20,
+        borderBottomLeftRadius: message.isMine ? 20 : 6,
         transform: [{ scale: pressed ? 0.97 : 1 }],
       }]}
     >
-      <Text allowFontScaling style={[bloomType.body, { color: palette.foreground }]}>{message.body}</Text>
+      <Text allowFontScaling style={[styles.body, { color: message.isMine ? palette.onBubbleMine : palette.foreground }]}>{message.body}</Text>
       <ReactionBadges reactions={message.reactions} tint={reactionTint} palette={palette} isMine={message.isMine} onPress={onReact} />
     </Pressable>
-    {message.isMine ? <Text allowFontScaling style={[bloomType.caption, styles.status, { color: palette.muted }]}>{status}</Text> : null}
+    {message.isMine && showStatus ? <Text allowFontScaling style={[styles.status, { color: palette.faint }]}>{status === "Read" && message.readAt ? `Read ${timeLabel(message.readAt)}` : status}</Text> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  container: { flex: 1, gap: 10, padding: 16, minHeight: 0 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  titleGroup: { flex: 1, gap: 2 },
+  container: { flex: 1, minHeight: 0 },
+  nudgeScroll: { flexGrow: 0, flexShrink: 0, marginTop: 10 },
+  nudges: { flexDirection: "row", gap: 7, paddingHorizontal: 18 },
   messages: { flex: 1, minHeight: 96 },
-  controls: { flexGrow: 0, flexShrink: 1, maxHeight: "55%" },
-  controlContent: { gap: 10, paddingBottom: 4 },
-  quickScroll: { flexGrow: 0, flexShrink: 0 },
-  messageList: { gap: 12, paddingVertical: 8 },
+  messageList: { gap: 6, paddingHorizontal: 18, paddingTop: 12 },
+  daySep: { alignSelf: "center", fontFamily: bloomFonts.semibold, fontSize: 12.5, lineHeight: 17, marginVertical: 8 },
+  older: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 12 },
+  clearText: { fontFamily: bloomFonts.medium, fontSize: 12.5, lineHeight: 17, marginTop: 10 },
+  empty: { fontFamily: bloomFonts.regular, fontSize: 14, lineHeight: 20, textAlign: "center", marginTop: 40, paddingHorizontal: 24 },
   bubbleRow: { width: "100%" },
-  message: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderWidth: 1, maxWidth: "82%", minHeight: 44, justifyContent: "center" },
-  status: { fontSize: 11.5, lineHeight: 15, marginTop: 3, marginRight: 6 },
+  message: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, maxWidth: "80%", minHeight: 38, justifyContent: "center" },
+  body: { fontFamily: bloomFonts.regular, fontSize: 15, lineHeight: 21 },
+  status: { fontFamily: bloomFonts.regular, fontSize: 12.5, lineHeight: 17, marginTop: 3, marginRight: 6 },
   reactions: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
-  quickCompose: { flexDirection: "row", gap: 8, alignItems: "center" },
-  quickChip: { minHeight: 48, borderWidth: 1, borderRadius: 20, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 9 },
-  composer: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-  reactionButton: { minHeight: 48, minWidth: 48, alignItems: "center", justifyContent: "center", padding: 4 },
-  input: { flex: 1, minHeight: 48, maxHeight: 200, borderWidth: 1, borderRadius: 18, padding: 12 },
-  emojiToggle: { minHeight: 48, minWidth: 44, alignItems: "center", justifyContent: "center" },
-  emojiPicker: { flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap" },
-  clearButton: { minHeight: 48, alignSelf: "flex-end", justifyContent: "center", borderWidth: 1, borderRadius: 999, paddingHorizontal: 14 },
-  secondaryButton: { minHeight: 48, alignItems: "center", justifyContent: "center" },
-  sendButton: { minHeight: 52, minWidth: 92, alignItems: "center", justifyContent: "center", borderRadius: 18, borderWidth: 1 },
+  composerWrap: { position: "absolute", left: 14, right: 14, gap: 8 },
+  composer: { flexDirection: "row", alignItems: "flex-end", minHeight: 52, paddingLeft: 12, paddingRight: 4, paddingVertical: 6 },
+  input: { flex: 1, minHeight: 40, maxHeight: 140, paddingHorizontal: 6, paddingTop: 10, paddingBottom: 10, fontFamily: bloomFonts.regular, fontSize: 15.5 },
+  emojiToggle: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  send: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  emojiPicker: { flexDirection: "row", justifyContent: "space-around", flexWrap: "wrap", borderRadius: 22, borderWidth: 1, paddingVertical: 4 },
+  reactionButton: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
+  emojiGlyph: { fontSize: 22, lineHeight: 30 },
+  error: { alignSelf: "center", fontFamily: bloomFonts.medium, fontSize: 12.5, lineHeight: 17, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, overflow: "hidden" },
 });

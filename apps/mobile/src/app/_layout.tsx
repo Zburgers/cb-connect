@@ -5,6 +5,7 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { StatusBar } from "expo-status-bar";
 import { ThemePreferenceProvider } from "../theme/ThemePreferenceProvider";
 import { BloomFonts } from "../theme/BloomFonts";
+import { DevNavigator } from "../dev/DevNavigator";
 
 export default function RootLayout() {
   return (
@@ -14,6 +15,7 @@ export default function RootLayout() {
           <BloomFonts>
             <StatusBar style="auto" />
             <AuthenticatedStack />
+            {__DEV__ ? <DevNavigator /> : null}
           </BloomFonts>
         </AppProviders>
       </ErrorBoundary>

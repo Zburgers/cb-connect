@@ -231,6 +231,7 @@ export declare const api: {
         paginationOpts: PaginationOptions;
         relationshipGeneration: string;
       }, PaginationResult<MobileMessage>>;
+      readonly unreadSummary: FunctionReference<"query", "public", Record<string, never>, { unreadCount: number }>;
     };
     readonly nudges: {
       readonly latestReceived: FunctionReference<"query", "public", Record<string, never>, {
@@ -246,6 +247,8 @@ export declare const api: {
       readonly getMe: FunctionReference<"query", "public", Record<string, never>, {
         _id: string;
         role?: "primary" | "partner";
+        name?: string;
+        imageUrl?: string;
         preferredName?: string;
         gender?: "male" | "female" | "other" | "prefer_not_to_say";
         partnerType?: "boyfriend" | "girlfriend" | "spouse" | "partner" | "other";

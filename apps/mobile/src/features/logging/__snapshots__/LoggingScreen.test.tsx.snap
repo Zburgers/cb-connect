@@ -1,36 +1,24 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`LoggingScreen actions > groups logging into period, private pain, and history panels with a scrollable header 1`] = `
+exports[`LoggingScreen actions > groups logging into period, check-in, and more sections under a scrollable header 1`] = `
 {
   "actions": [
     {
       "disabled": false,
-      "label": "Save period",
+      "label": "Add a period",
     },
     {
       "disabled": false,
-      "label": "Save pain log",
+      "label": "Log a past check-in",
+    },
+    {
+      "disabled": false,
+      "label": "Export CSV",
     },
   ],
-  "fields": [
-    {
-      "disabled": false,
-      "label": "Period start date",
-    },
-    {
-      "disabled": false,
-      "label": "Optional period end date",
-    },
-    {
-      "disabled": false,
-      "label": "Pain log date",
-    },
+  "groups": [
+    "PERIODS",
+    "MORE",
   ],
-  "panels": [
-    "Period entry",
-    "Private pain log",
-    "Cycle history",
-  ],
-  "title": "Cycle",
 }
 `;

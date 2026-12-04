@@ -41,13 +41,27 @@ vi.mock("react", async (importOriginal) => {
 });
 
 vi.mock("react-native", () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => true,
+    isReduceTransparencyEnabled: async () => false,
+    addEventListener: () => ({ remove() {} }),
+    announceForAccessibility: () => undefined,
+  },
+  Animated: {
+    View: "AnimatedView",
+    Value: class { constructor(public value: number) {} setValue(value: number) { this.value = value; } interpolate() { return 0; } },
+    spring: () => ({ start: () => undefined }),
+    timing: () => ({ start: () => undefined }),
+  },
+  Easing: { in: () => undefined, quad: undefined },
+  Modal: "Modal",
   Alert: { alert: vi.fn() },
   KeyboardAvoidingView: "KeyboardAvoidingView",
   Platform: { OS: "android" },
   Pressable: "Pressable",
   ScrollView: "ScrollView",
   Share: { share: (...args: unknown[]) => runtime.share(...args) },
-  StyleSheet: { create: (styles: object) => styles, hairlineWidth: 1 },
+  StyleSheet: { create: (styles: object) => styles, hairlineWidth: 1, absoluteFill: {} },
   Text: "Text",
   TextInput: "TextInput",
   View: "View",
@@ -55,6 +69,7 @@ vi.mock("react-native", () => ({
   useColorScheme: () => runtime.scheme,
 }));
 
+vi.mock("expo-router", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn(), canGoBack: () => false }), Link: "Link" }));
 vi.mock("expo-clipboard", () => ({ setStringAsync: (...args: unknown[]) => runtime.clipboard(...args) }));
 vi.mock("@react-native-community/datetimepicker", () => ({ default: "DateTimePicker" }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ signOut: vi.fn() }) }));
@@ -67,6 +82,7 @@ vi.mock("../home/HomeNudges", () => ({ HomeNudges: () => null }));
 vi.mock("../../components/BloomLocket", () => ({ BloomLocket: () => null }));
 
 import React from "react";
+import { Alert } from "react-native";
 import { PartnerControls } from "./PartnerControls";
 
 type Element = React.ReactElement<Record<string, unknown>>;
@@ -96,9 +112,9 @@ function render(
   for (const [index, mutation] of Object.entries(mutationOverrides)) {
     if (mutation) runtime.mutations[Number(index)] = mutation;
   }
-  runtime.queries = queryValues;
   let elements: Element[] = [];
   for (let pass = 0; pass < 2; pass += 1) {
+    runtime.queries = [...queryValues];
     runtime.cursor = 0;
     runtime.mutationCursor = 0;
     const tree = PartnerControls({
@@ -202,13 +218,34 @@ describe("PartnerControls interactions", () => {
 
   it("presents primary sharing controls separately from the partner shared-cycle view", () => {
     const primary = render(activeCouple, "primary");
-    expect(primary.some((element) => element.type === "Pressable" && element.props.accessibilityRole === "switch" && element.props.accessibilityLabel === "Cycle phase")).toBe(true);
-    expect(primary.some((element) => element.type === "Text" && String(element.props.children).includes("Private to your account"))).toBe(true);
+    const switches = primary.filter((element) => element.type === "Pressable" && element.props.accessibilityRole === "switch");
+    expect(switches.map((element) => [element.props.accessibilityLabel, (element.props.accessibilityState as { checked: boolean }).checked]))
+      .toEqual([["Cycle phase", true], ["Pain details", false], ["Partner period logging", false]]);
+    // The nickname is private to the viewer.
+    expect(primary.some((element) => element.type === "Text" && element.props.children === "Only you see it")).toBe(true);
 
-    const partner = render(activeCouple, "partner", {}, [null, undefined]);
-    expect(partner.some((element) => element.type === "Text" && element.props.children === "Shared cycle update")).toBe(true);
+    const partner = render(activeCouple, "partner", {}, [null, { message: "Shared cycle update is not ready yet.", cycleStateV1: null, cycleInfo: null }]);
     expect(partner.some((element) => element.type === "Pressable" && element.props.accessibilityRole === "switch")).toBe(false);
+    expect(partner.some((element) => element.type === "Text" && element.props.children === "Shared cycle update is not ready yet.")).toBe(true);
+    // Pain sharing is off, so the partner sees it as private and gets no revoke control.
+    const meta = partner.filter((element) => element.type === "Text").map((element) => element.props.children);
+    expect(meta).toContain("Private");
+    expect(partner.some((element) => element.props.accessibilityLabel === "Revoke partner access")).toBe(false);
     expect({ primaryControls: primary.filter((element) => ["Pressable", "TextInput", "Text"].includes(String(element.type))).map((element) => ({ type: element.type, role: element.props.accessibilityRole, label: element.props.accessibilityLabel })).filter((item) => item.role || item.label), partnerControls: partner.filter((element) => ["Pressable", "TextInput", "Text"].includes(String(element.type))).map((element) => ({ type: element.type, role: element.props.accessibilityRole, label: element.props.accessibilityLabel })).filter((item) => item.role || item.label) }).toMatchSnapshot();
+  });
+
+  it("revokes partner access only after explicit confirmation", () => {
+    const alert = vi.mocked(Alert.alert);
+    alert.mockClear();
+    const elements = render(activeCouple, "primary");
+    pressable(elements, "Revoke partner access").onPress();
+    expect(runtime.mutations[1]).not.toHaveBeenCalled();
+    const [title, , actions] = alert.mock.calls[0] as unknown as [string, string, Array<{ text: string; onPress?: () => void }>];
+    expect(title).toBe("Revoke partner access?");
+    actions.find((action) => action.text === "Cancel")?.onPress?.();
+    expect(runtime.mutations[1]).not.toHaveBeenCalled();
+    actions.find((action) => action.text === "Revoke access")!.onPress!();
+    expect(runtime.mutations[1]).toHaveBeenCalledWith({});
   });
 
   it("does not copy or share a cached pairing code after its expiry time", async () => {

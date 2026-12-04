@@ -96,7 +96,8 @@ describe("mobile partner access and accessibility", () => {
     expect(source).toContain("Clipboard.setStringAsync");
     expect(source).toContain("Share.share");
     expect(source).toContain("Relationship date");
-    expect(source).toContain("Partner nickname");
+    expect(source).toContain('accessibilityLabel="Private partner nickname"');
+    expect(source).toContain('sub="Only you see it"');
     expect(source).toContain("updateConnectedSinceDate");
     expect(source).toContain("updatePartnerNickname");
     expect(source).toContain("Expires");
@@ -123,9 +124,14 @@ describe("mobile partner access and accessibility", () => {
 
   test("sharing controls explain consent scope and show the current server setting state", () => {
     const source = readFileSync(resolve(mobileRoot, "src/features/partner/PartnerControls.tsx"), "utf8");
-    expect(source).toContain("Choose what your partner can see or add.");
-    expect(source).toContain('value ? "On" : "Off"');
-    expect(source).toContain("palette.highlight");
+    // Only the primary edits sharing; each switch reflects the server value, and period logging needs phase sharing.
+    expect(source).toContain('{role === "primary" ? <>\n        <GroupLabel palette={palette}>{`What ${partnerName} can see`}</GroupLabel>');
+    expect(source).toContain('accessibilityLabel="Cycle phase" value={settings.phase}');
+    expect(source).toContain('accessibilityLabel="Pain details" value={settings.pain}');
+    expect(source).toContain('accessibilityLabel="Partner period logging" value={settings.periodWrite} disabled={sharingBusy || !settings.phase}');
+    expect(source).toContain('"Needs phase sharing on"');
+    // The partner sees the current state read-only.
+    expect(source).toContain('meta={settings.pain ? "Shared" : "Private"}');
     expect(source).toContain("await sharing({ [key]: value })");
   });
 });

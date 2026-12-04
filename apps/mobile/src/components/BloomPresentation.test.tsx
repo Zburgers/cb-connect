@@ -46,9 +46,10 @@ vi.mock("expo-blur", () => ({ BlurTargetView: "BlurTargetView", BlurView: "BlurV
 vi.mock("expo-linear-gradient", () => ({ LinearGradient: "LinearGradient" }));
 vi.mock("expo-router", () => ({ Link: "Link" }));
 vi.mock("@expo/vector-icons/Ionicons", () => ({ default: "Icon" }));
-vi.mock("convex/react", () => ({ useQuery: vi.fn(), useMutation: vi.fn() }));
-vi.mock("../features/home/HomeNudges", () => ({ HomeNudges: "HomeNudges" }));
+vi.mock("convex/react", () => ({ useQuery: vi.fn(), useMutation: vi.fn(), useConvexConnectionState: () => ({ isWebSocketConnected: true }) }));
+vi.mock("../features/home/HomeNudges", () => ({ HomeNudges: "HomeNudges", NudgeReceivedCard: "NudgeReceivedCard" }));
 vi.mock("../features/home/HomeSupport", () => ({ HomeSupport: "HomeSupport" }));
+vi.mock("../features/notifications/UpdatesPrompt", () => ({ UpdatesPrompt: "UpdatesPrompt" }));
 vi.mock("./MoodBackground", () => ({ MoodBackground: "MoodBackground" }));
 vi.mock("../features/cycle/PeriodCard", () => ({ PeriodCard: "PeriodCard" }));
 vi.mock("./BloomPhaseArtwork", async (original) => ({ ...await original<typeof import("./BloomPhaseArtwork")>(), BloomPhaseArtwork: "PhaseArtwork" }));
@@ -56,10 +57,10 @@ vi.mock("./BloomPhaseArtwork", async (original) => ({ ...await original<typeof i
 import { BloomTabBar, BloomTabLayout } from "./BloomTabBar";
 import { BloomScreen } from "./BloomScreen";
 import { BloomText } from "./BloomText";
-import { mobileColors } from "../theme/tokens";
-import { getBloomDockGeometry, getSplitDockGeometry, isBloomDockRoute, lensStretch } from "./bloomDockModel";
+import { mobileColors, type MobilePalette } from "../theme/tokens";
+import { DOCK_CLEARANCE, getBloomDockGeometry, getSplitDockGeometry, isBloomDockRoute, lensStretch } from "./bloomDockModel";
 import { nextDockMinimized } from "./dockContext";
-import { CycleCardView, CycleDashboardView } from "../features/cycle/CycleDashboard";
+import { CycleDashboardView } from "../features/cycle/CycleDashboard";
 import type { CycleDashboardData } from "../features/cycle/CycleDashboardModel";
 
 type Element = React.ReactElement<Record<string, any>>;
@@ -109,31 +110,36 @@ describe("Bloom v2 glass dock", () => {
     expect(navigation.emit).toHaveBeenLastCalledWith({ type: "tabPress", target: "partner-key", canPreventDefault: true });
     expect(navigation.navigate).not.toHaveBeenCalled();
   });
-  it("puts the mood background behind the blur target and keeps scene and dock in separate rows", () => {
+  it("puts the mood background and scene inside the blur target and floats the dock above them", () => {
     const { props } = fixture();
     const tree = BloomTabLayout({ ...props, children: <ViewFixture />, showDock: true }) as Element;
-    const [background, scene, dock] = React.Children.toArray(tree.props.children) as Element[];
-    expect(background.type).toBe("BlurTargetView");
+    const [blurTarget, dockLayer] = React.Children.toArray(tree.props.children) as Element[];
+    expect(blurTarget.type).toBe("BlurTargetView");
+    const [background, scene] = React.Children.toArray(blurTarget.props.children) as Element[];
     expect(background.props.pointerEvents).toBe("none");
     expect((background.props.children as Element).type).toBe("MoodBackground");
-    expect(scene.props.style[0]).toMatchObject({ flex: 1, overflow: "hidden" });
+    expect(scene.props.style[0]).toMatchObject({ flex: 1 });
+    expect(scene.props.style[1]).toMatchObject({ paddingBottom: 0 });
+    // The dock floats over the scene (so it blurs real content); screens reserve DOCK_CLEARANCE instead.
+    expect(dockLayer.props.pointerEvents).toBe("box-none");
+    expect(dockLayer.props.style).toMatchObject({ position: "absolute", bottom: 0 });
+    const dock = dockLayer.props.children as Element;
     expect(dock.type).toBe(BloomTabBar);
-    expect(dock.props.blurTarget).toBe(background.props.ref);
+    expect(dock.props.blurTarget).toBe(blurTarget.props.ref);
     const dockRow = BloomTabBar(dock.props as React.ComponentProps<typeof BloomTabBar>) as Element;
     const dockStyle = Object.assign({}, ...dockRow.props.style);
-    expect(dockStyle).toMatchObject({ flexShrink: 0, paddingBottom: 36 });
-    expect(dockStyle.position).toBeUndefined();
+    expect(dockStyle).toMatchObject({ paddingBottom: 36 });
     runtime.cursor = 0;
     expect(elements(BloomTabLayout({ ...props, children: <ViewFixture />, showDock: false })).some((el) => el.props.testID === "bloom-glass-dock")).toBe(false);
     runtime.cursor = 0;
     runtime.states[0] = true; // keyboard visible
     expect(elements(BloomTabLayout({ ...props, children: <ViewFixture />, showDock: true })).some((el) => el.props.testID === "bloom-glass-dock")).toBe(false);
   });
-  it("uses real native blur with a translucent tint, and a native-driver spring + stretch for the lens", () => {
+  it("uses a real backdrop blur on Android 12+, and a native-driver spring + stretch for the lens", () => {
     const tree = elements(BloomTabBar(fixture().props));
-    const blur = tree.find((el) => el.type === "BlurView");
-    expect(blur?.props.blurTarget).toBeDefined();
-    expect(blur?.props.blurMethod).toBe("dimezisBlurViewSdk31Plus");
+    const glass = tree.find((el) => el.type === "BlurView");
+    expect(glass?.props.blurTarget).toBeDefined();
+    expect(glass?.props.pointerEvents).toBe("none");
     expect(tree.some((el) => el.props.testID === "bloom-dock-lens")).toBe(true);
     runtime.effects.at(-1)!();
     expect(runtime.spring.mock.calls[0][1]).toMatchObject({ useNativeDriver: true });
@@ -191,7 +197,7 @@ describe("Bloom v2 glass dock", () => {
     expect(tabs.at(-1)!.props.accessibilityState).toEqual({ selected: true });
     expect(tree.filter((el) => el.type === "Text").every((el) => el.props.allowFontScaling && !el.props.numberOfLines)).toBe(true);
     const screen = elements(BloomScreen({ palette: mobileColors.light, title: "Settings", children: "Last action" }));
-    expect(screen.find((el) => el.type === "ScrollView")!.props.contentContainerStyle[0].paddingBottom).toBe(28);
+    expect(screen.find((el) => el.type === "ScrollView")!.props.contentContainerStyle[0].paddingBottom).toBe(DOCK_CLEARANCE);
   });
   it.each([[1, 4], [2, 2]])("lays tabs out in nowrap rows at fractional Pixel 7 width, font scale %s", (scale, perRow) => {
     runtime.width = 411.428571;
@@ -213,11 +219,18 @@ const emptyData: CycleDashboardData = { hasData: false, isPartnerView: false, cy
 describe("Bloom Home presentation", () => {
   it.each(["Menstruation", "Follicular", "Ovulation", "Luteal", "Calendar estimates are paused", "Timing is uncertain", "Not enough information"])("retains public state copy and health caveats for %s", (title) => {
     const card = { title, status: title === "Menstruation" ? "Recorded" : "Calendar estimate", details: ["Server-provided detail"], ...(title === "Ovulation" ? { disclaimer: "Calendar timing is an estimate and does not confirm ovulation." } : {}) };
-    const light = elements(CycleCardView({ card, palette: mobileColors.light, hero: true }));
-    const dark = elements(CycleCardView({ card, palette: mobileColors.dark, hero: true }));
-    expect(light.filter((el) => el.type === "Text").map((el) => text(el.props.children))).toEqual([card.status, title, ...card.details, ...(card.disclaimer ? [card.disclaimer] : [])]);
-    expect(light.some((el) => el.type === "PhaseArtwork")).toBe(["Menstruation", "Follicular", "Ovulation", "Luteal"].includes(title));
-    expect({ light: light.map((el) => ({ type: el.type, role: el.props.accessibilityRole, phase: el.props.phase, copy: el.type === "Text" ? text(el.props.children) : undefined })), darkSurface: dark.find((el) => el.type === "View")!.props.style[1] }).toMatchSnapshot();
+    const statusCard = (palette: MobilePalette) => {
+      runtime.cursor = 0;
+      const nodes = elements(CycleDashboardView({ model: { role: "primary", state: card, prediction: null, message: "" }, data: emptyData, palette }));
+      const summary = nodes.find((el) => el.props.accessibilityRole === "summary")!;
+      return { summary, nodes: [summary, ...elements(summary.props.children)] };
+    };
+    const light = statusCard(mobileColors.light);
+    const dark = statusCard(mobileColors.dark);
+    const copy = [card.status, title, ...card.details, ...(card.disclaimer ? [card.disclaimer] : [])];
+    expect(light.nodes.filter((el) => el.type === "Text" && !React.isValidElement(el.props.children)).map((el) => text(el.props.children))).toEqual([card.status.toUpperCase(), ...copy.slice(1)]);
+    expect(light.summary.props.accessibilityLabel).toBe(copy.join(". "));
+    expect({ light: light.nodes.map((el) => ({ type: el.type, role: el.props.accessibilityRole, copy: el.type === "Text" ? text(el.props.children) : undefined })), darkSurface: Object.assign({}, ...[dark.summary.props.style].flat(3)).backgroundColor }).toMatchSnapshot();
   });
   it.each(["primary", "partner", "unlinked_primary"])("keeps existing role destinations for %s", (access) => {
     runtime.access = access;

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { Linking, Platform, StyleSheet } from "react-native";
 import { BloomText as Text } from "../../components/BloomText";
-import { BloomPanel } from "../../components/BloomPanel";
-import { bloomType } from "../../theme/typography";
+import { bloomFonts } from "../../theme/typography";
 import type { mobileColors } from "../../theme/tokens";
+import { Card, ListRow, Toggle } from "../../ui/bloom";
 import { api } from "../../convex/api";
 import { getNotificationPurposeLabel } from "../notifications/presentation";
 import { disablePushOnThisDevice, enablePushOnThisDevice } from "../../notifications/deviceRegistration";
@@ -46,82 +46,51 @@ export function PushSettings({ palette }: { palette: Palette }) {
 
   if (Platform.OS !== "android") {
     return (
-      <BloomPanel palette={palette} variant="quiet">
-        <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Push notifications</Text>
-        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>
-          This iPhone build can't receive push. To get notices on iPhone, open CB Connect in Safari, add it to your Home Screen, and turn on push in its Settings. The inbox here keeps working.
-        </Text>
-      </BloomPanel>
+      <Card palette={palette} padded={false} style={styles.group}>
+        <ListRow palette={palette} icon="phone-portrait-outline" label="Push on iPhone" sub="Add CB Connect to your Home Screen from Safari, then turn push on in its settings. The inbox here always works." last />
+      </Card>
     );
   }
 
   return (
-    <BloomPanel palette={palette} variant="quiet">
-      <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Push notifications</Text>
-      <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>
-        Push shows a short generic notice, like "Message activity", never message text, names or health details. The inbox stays the source of truth.
-      </Text>
-      {registered ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Turn off push for this device"
-          disabled={busy}
-          onPress={() => void run(async () => {
-            await disablePushOnThisDevice(deps);
-            setDeviceOn(false);
-            return "Push is off for this device.";
-          })}
-          style={[styles.button, { borderColor: palette.outline, backgroundColor: palette.surface, opacity: busy ? 0.5 : 1 }]}
-        >
-          <Text allowFontScaling style={[bloomType.button, { color: palette.foreground }]}>Turn off push for this device</Text>
-        </Pressable>
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Turn on push for this device"
-          disabled={busy}
-          onPress={() => void run(async () => {
-            const result = await enablePushOnThisDevice(deps);
-            if (result.status === "enabled") {
-              setDeviceOn(true);
-              return "Push is on for this device.";
-            }
-            if (result.status === "permission_denied") {
-              if (!result.canAskAgain) void Linking.openSettings();
-              return "Notifications are blocked for CB Connect in system settings.";
-            }
-            return "This device couldn't get a push token. Try again later.";
-          })}
-          style={[styles.button, { borderColor: palette.outline, backgroundColor: palette.surface, opacity: busy ? 0.5 : 1 }]}
-        >
-          <Text allowFontScaling style={[bloomType.button, { color: palette.foreground }]}>Turn on push for this device</Text>
-        </Pressable>
-      )}
-      {state.purposes.map((preference) => (
-        <View key={preference.purpose} style={styles.switchRow}>
-          <Text allowFontScaling style={[styles.switchLabel, { color: palette.foreground }]}>
-            {getNotificationPurposeLabel(preference.purpose)}
-          </Text>
-          <Switch
-            accessibilityLabel={`Push: ${getNotificationPurposeLabel(preference.purpose)}`}
-            accessibilityRole="switch"
-            trackColor={{ false: palette.border, true: palette.sage }}
-            disabled={busy || !registered}
-            value={preference.pushEnabled}
-            onValueChange={(value) => void run(async () => {
-              await setPushPreference({ purpose: preference.purpose, pushEnabled: value });
-              return null;
-            })}
-          />
-        </View>
-      ))}
-      {notice ? <Text allowFontScaling accessibilityLiveRegion="polite" style={{ color: palette.muted }}>{notice}</Text> : null}
-    </BloomPanel>
+    <>
+      <Card palette={palette} padded={false} style={styles.group}>
+        <ListRow palette={palette} icon="notifications-circle-outline" label="Push on this phone" sub={registered ? "On · short generic notices, never message text or health details" : "Off · notices still land in your inbox"}
+          trailing={<Toggle palette={palette} accessibilityLabel={registered ? "Turn off push for this device" : "Turn on push for this device"} value={registered} disabled={busy}
+            onValueChange={(on) => void run(async () => {
+              if (!on) {
+                await disablePushOnThisDevice(deps);
+                setDeviceOn(false);
+                return "Push is off for this device.";
+              }
+              const result = await enablePushOnThisDevice(deps);
+              if (result.status === "enabled") {
+                setDeviceOn(true);
+                return "Push is on for this device.";
+              }
+              if (result.status === "permission_denied") {
+                if (!result.canAskAgain) void Linking.openSettings();
+                return "Notifications are blocked for CB Connect in system settings.";
+              }
+              return "This device couldn't get a push token. Try again later.";
+            })} />}
+          last={!registered} />
+        {registered ? state.purposes.map((preference, index) => {
+          const label = getNotificationPurposeLabel(preference.purpose);
+          return <ListRow key={preference.purpose} palette={palette} icon="ellipse-outline" iconColor={palette.faint} label={label} last={index === state.purposes.length - 1}
+            trailing={<Toggle palette={palette} accessibilityLabel={`Push: ${label}`} value={preference.pushEnabled} disabled={busy}
+              onValueChange={(value) => void run(async () => {
+                await setPushPreference({ purpose: preference.purpose, pushEnabled: value });
+                return null;
+              })} />} />;
+        }) : null}
+      </Card>
+      {notice ? <Text allowFontScaling accessibilityLiveRegion="polite" style={[styles.notice, { color: palette.muted }]}>{notice}</Text> : null}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  switchRow: { minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
-  switchLabel: { flex: 1, ...bloomType.body },
-  button: { minHeight: 52, alignSelf: "flex-start", justifyContent: "center", borderWidth: 1, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 },
+  group: { paddingHorizontal: 14, paddingVertical: 2 },
+  notice: { fontFamily: bloomFonts.medium, fontSize: 13, lineHeight: 18, marginTop: 6, marginHorizontal: 4 },
 });

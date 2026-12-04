@@ -8,6 +8,7 @@ export const mobilePublicApiInventory = {
   "queries.notifications.getMyInbox": true,
   "queries.notifications.getMyPreferences": true,
   "queries.messages.listPageForMobile": true,
+  "queries.messages.unreadSummary": true,
   "queries.pushDevices.getMyPushState": true,
   "queries.nudges.latestReceived": true,
   "queries.presence.getPartnerPresence": true,

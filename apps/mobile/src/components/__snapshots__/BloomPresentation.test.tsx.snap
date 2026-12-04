@@ -2,38 +2,30 @@
 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Calendar estimates are paused 1`] = `
 {
-  "darkSurface": {
-    "backgroundColor": "#3A2A30",
-    "borderColor": "#795D62",
-  },
+  "darkSurface": "rgba(30, 31, 47, 0.78)",
   "light": [
     {
       "copy": undefined,
-      "phase": undefined,
       "role": "summary",
       "type": "View",
     },
     {
       "copy": undefined,
-      "phase": undefined,
       "role": undefined,
-      "type": "View",
+      "type": Symbol(react.fragment),
     },
     {
-      "copy": "Calendar estimate",
-      "phase": undefined,
+      "copy": "CALENDAR ESTIMATE",
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Calendar estimates are paused",
-      "phase": undefined,
       "role": "header",
       "type": "Text",
     },
     {
       "copy": "Server-provided detail",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },
@@ -43,44 +35,30 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Follicular 1`] = `
 {
-  "darkSurface": {
-    "backgroundColor": "#3A2A30",
-    "borderColor": "#795D62",
-  },
+  "darkSurface": "rgba(30, 31, 47, 0.78)",
   "light": [
     {
       "copy": undefined,
-      "phase": undefined,
       "role": "summary",
       "type": "View",
     },
     {
       "copy": undefined,
-      "phase": undefined,
       "role": undefined,
-      "type": "View",
+      "type": Symbol(react.fragment),
     },
     {
-      "copy": "Calendar estimate",
-      "phase": undefined,
+      "copy": "CALENDAR ESTIMATE",
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Follicular",
-      "phase": undefined,
       "role": "header",
       "type": "Text",
     },
     {
-      "copy": undefined,
-      "phase": "Follicular",
-      "role": undefined,
-      "type": "PhaseArtwork",
-    },
-    {
       "copy": "Server-provided detail",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },
@@ -90,44 +68,30 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Luteal 1`] = `
 {
-  "darkSurface": {
-    "backgroundColor": "#3A2A30",
-    "borderColor": "#795D62",
-  },
+  "darkSurface": "rgba(30, 31, 47, 0.78)",
   "light": [
     {
       "copy": undefined,
-      "phase": undefined,
       "role": "summary",
       "type": "View",
     },
     {
       "copy": undefined,
-      "phase": undefined,
       "role": undefined,
-      "type": "View",
+      "type": Symbol(react.fragment),
     },
     {
-      "copy": "Calendar estimate",
-      "phase": undefined,
+      "copy": "CALENDAR ESTIMATE",
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Luteal",
-      "phase": undefined,
       "role": "header",
       "type": "Text",
     },
     {
-      "copy": undefined,
-      "phase": "Luteal",
-      "role": undefined,
-      "type": "PhaseArtwork",
-    },
-    {
       "copy": "Server-provided detail",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },
@@ -137,44 +101,30 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Menstruation 1`] = `
 {
-  "darkSurface": {
-    "backgroundColor": "#3A2A30",
-    "borderColor": "#795D62",
-  },
+  "darkSurface": "rgba(30, 31, 47, 0.78)",
   "light": [
     {
       "copy": undefined,
-      "phase": undefined,
       "role": "summary",
       "type": "View",
     },
     {
       "copy": undefined,
-      "phase": undefined,
       "role": undefined,
-      "type": "View",
+      "type": Symbol(react.fragment),
     },
     {
-      "copy": "Recorded",
-      "phase": undefined,
+      "copy": "RECORDED",
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Menstruation",
-      "phase": undefined,
       "role": "header",
       "type": "Text",
     },
     {
-      "copy": undefined,
-      "phase": "Menstruation",
-      "role": undefined,
-      "type": "PhaseArtwork",
-    },
-    {
       "copy": "Server-provided detail",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },
@@ -184,38 +134,30 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Not enough information 1`] = `
 {
-  "darkSurface": {
-    "backgroundColor": "#3A2A30",
-    "borderColor": "#795D62",
-  },
+  "darkSurface": "rgba(30, 31, 47, 0.78)",
   "light": [
     {
       "copy": undefined,
-      "phase": undefined,
       "role": "summary",
       "type": "View",
     },
     {
       "copy": undefined,
-      "phase": undefined,
       "role": undefined,
-      "type": "View",
+      "type": Symbol(react.fragment),
     },
     {
-      "copy": "Calendar estimate",
-      "phase": undefined,
+      "copy": "CALENDAR ESTIMATE",
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Not enough information",
-      "phase": undefined,
       "role": "header",
       "type": "Text",
     },
     {
       "copy": "Server-provided detail",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },
@@ -225,50 +167,35 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Ovulation 1`] = `
 {
-  "darkSurface": {
-    "backgroundColor": "#3A2A30",
-    "borderColor": "#795D62",
-  },
+  "darkSurface": "rgba(30, 31, 47, 0.78)",
   "light": [
     {
       "copy": undefined,
-      "phase": undefined,
       "role": "summary",
       "type": "View",
     },
     {
       "copy": undefined,
-      "phase": undefined,
       "role": undefined,
-      "type": "View",
+      "type": Symbol(react.fragment),
     },
     {
-      "copy": "Calendar estimate",
-      "phase": undefined,
+      "copy": "CALENDAR ESTIMATE",
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Ovulation",
-      "phase": undefined,
       "role": "header",
       "type": "Text",
     },
     {
-      "copy": undefined,
-      "phase": "Ovulation",
-      "role": undefined,
-      "type": "PhaseArtwork",
-    },
-    {
       "copy": "Server-provided detail",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Calendar timing is an estimate and does not confirm ovulation.",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },
@@ -278,38 +205,30 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Timing is uncertain 1`] = `
 {
-  "darkSurface": {
-    "backgroundColor": "#3A2A30",
-    "borderColor": "#795D62",
-  },
+  "darkSurface": "rgba(30, 31, 47, 0.78)",
   "light": [
     {
       "copy": undefined,
-      "phase": undefined,
       "role": "summary",
       "type": "View",
     },
     {
       "copy": undefined,
-      "phase": undefined,
       "role": undefined,
-      "type": "View",
+      "type": Symbol(react.fragment),
     },
     {
-      "copy": "Calendar estimate",
-      "phase": undefined,
+      "copy": "CALENDAR ESTIMATE",
       "role": undefined,
       "type": "Text",
     },
     {
       "copy": "Timing is uncertain",
-      "phase": undefined,
       "role": "header",
       "type": "Text",
     },
     {
       "copy": "Server-provided detail",
-      "phase": undefined,
       "role": undefined,
       "type": "Text",
     },

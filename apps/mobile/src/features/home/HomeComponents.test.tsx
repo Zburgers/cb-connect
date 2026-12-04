@@ -6,7 +6,7 @@ const runtime = vi.hoisted(() => ({
   account: { timeZone: "UTC" } as { timeZone?: string } | null | undefined,
   painHistory: [] as Array<{ date: string; painScore: number; tags?: readonly string[]; note?: string }>,
   presence: undefined as { isPresent: boolean; expiresAt: number } | undefined,
-  latest: null as null | { _id: string; senderName: string; message: string; emoji: string },
+  latest: null as null | { _id: string; senderName: string; message: string; emoji: string; createdAt: number },
   queries: [] as unknown[],
   mutations: [] as ReturnType<typeof vi.fn>[],
   state: [] as unknown[],
@@ -54,8 +54,10 @@ vi.mock("react", async (importOriginal) => {
 });
 
 vi.mock("react-native", () => ({
+  AccessibilityInfo: { announceForAccessibility: () => undefined },
+  Platform: { OS: "android", Version: 34 },
   Pressable: "Pressable",
-  StyleSheet: { create: (styles: object) => styles },
+  StyleSheet: { create: (styles: object) => styles, absoluteFill: {}, hairlineWidth: 1 },
   Text: "Text",
   TextInput: "TextInput",
   View: "View",
@@ -68,7 +70,8 @@ vi.mock("convex/react", () => ({
 }));
 
 import React from "react";
-import { HomeNudges } from "./HomeNudges";
+import { HomeNudges, NudgeReceivedCard } from "./HomeNudges";
+import { mobileColors } from "../../theme/tokens";
 import { getPainCheckInSubmission, HomePainCheckIn } from "./HomePainCheckIn";
 import { HomeSupport } from "./HomeSupport";
 
@@ -146,9 +149,17 @@ function renderPain(dark = false) {
 function renderNudges() {
   runtime.cursor = 0;
   runtime.runEffects = false;
-  runtime.queries = [runtime.presence, runtime.latest];
+  runtime.queries = [];
+  runtime.mutations = [sendNudge];
+  return renderFunctionComponents(HomeNudges({ dark: false }));
+}
+
+function renderReceivedNudge() {
+  runtime.cursor = 0;
+  runtime.runEffects = false;
+  runtime.queries = [runtime.latest];
   runtime.mutations = [sendNudge, markSeen];
-  return HomeNudges({ dark: false });
+  return renderFunctionComponents(NudgeReceivedCard({ palette: mobileColors.light }));
 }
 
 const savePain = vi.fn().mockResolvedValue({ logId: "pain", created: true });
@@ -178,10 +189,11 @@ describe("Home native interactions", () => {
 
   it("saves, edits, and clears the private pain note", async () => {
     let tree = renderPain();
-    expect(textContent(tree)).toContain("This note stays private.");
+    expect(textContent(tree)).toContain("Your partner only sees pain if you choose to share it.");
     const note = find(tree, (element) => element.type === "TextInput" &&
       (element.props as { accessibilityLabel?: string }).accessibilityLabel === "Pain note, optional");
     expect(note).toBeDefined();
+    expect((note!.props as { placeholder: string }).placeholder).toBe("A private note for your history (optional)");
     (note!.props as { onChangeText: (value: string) => void }).onChangeText("Need a quieter evening");
     tree = renderPain();
     await (pressable(tree, "Save today’s signal").props as { onPress: () => void }).onPress();
@@ -353,20 +365,41 @@ describe("Home native interactions", () => {
     expect(textContent(tree)).not.toContain("Pain note, optional");
   });
 
-  it("allows linked offline-partner nudges and keeps dismiss independently accessible", async () => {
-    runtime.presence = { isPresent: true, expiresAt: Date.now() - 1 };
-    runtime.latest = { _id: "nudge", senderName: "Sam", message: "Thinking of you", emoji: "💗" };
-    const tree = renderNudges();
-    expect(textContent(tree)).toContain("Your partner is away right now");
-    const send = pressable(tree, "Send nudge: Thinking of you");
+  it("allows nudges while the partner is away and sends only the picked care", async () => {
+    // Presence no longer gates sending: a linked, online user can always send care.
+    let tree = renderNudges();
+    const option = pressable(tree, "Thinking of you");
+    expect((option.props as { accessibilityRole?: string }).accessibilityRole).toBe("radio");
+    (option.props as { onPress: () => void }).onPress();
+    tree = renderNudges();
+    expect((pressable(tree, "Thinking of you").props as { accessibilityState: { selected: boolean } }).accessibilityState.selected).toBe(true);
+    const send = pressable(tree, "Send");
     expect((send.props as { disabled: boolean }).disabled).toBe(false);
+    await (send.props as { onPress: () => void }).onPress();
+    expect(sendNudge).toHaveBeenCalledWith({ emoji: "💗" });
+  });
 
-    const dismiss = pressable(tree, "Dismiss nudge");
+  it("does not send nudges while offline", () => {
+    runtime.connection = false;
+    const tree = renderNudges();
+    expect((pressable(tree, "Send").props as { disabled: boolean }).disabled).toBe(true);
+    expect(textContent(tree)).toContain("Offline.");
+  });
+
+  it("keeps dismiss on a received nudge independently accessible and does not reply", async () => {
+    runtime.latest = { _id: "nudge", senderName: "Sam Rivers", message: "Thinking of you", emoji: "💗", createdAt: Date.now() };
+    const tree = renderReceivedNudge();
+    expect(textContent(tree)).toContain("Sam is thinking of you");
+    const dismiss = pressable(tree, "Dismiss");
     expect((dismiss.props as { accessibilityRole?: string }).accessibilityRole).toBe("button");
-    const receivedCard = find(tree, (element) => element.type === "View" &&
-      Boolean((element.props as { accessibilityLabel?: string }).accessibilityLabel?.includes("nudged you")));
-    expect(receivedCard).toBeUndefined();
     await (dismiss.props as { onPress: () => void }).onPress();
     expect(markSeen).toHaveBeenCalledWith({ nudgeId: "nudge" });
+    expect(sendNudge).not.toHaveBeenCalled();
+  });
+
+  it("shows no received-nudge card when unlinked", () => {
+    runtime.access = "unlinked_primary";
+    runtime.latest = { _id: "nudge", senderName: "Sam", message: "Thinking of you", emoji: "💗", createdAt: Date.now() };
+    expect(renderReceivedNudge()).toBeNull();
   });
 });

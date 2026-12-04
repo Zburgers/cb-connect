@@ -1,20 +1,23 @@
 import { useEffect, useState } from "react";
 import { Alert, Pressable, Share, StyleSheet, TextInput, useColorScheme, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useRouter } from "expo-router";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useAuth } from "@clerk/expo";
 import type { FunctionReturnType } from "convex/server";
 import * as Clipboard from "expo-clipboard";
 import { api } from "../../convex/api";
 import { mobileColors } from "../../theme/tokens";
-import { bloomType } from "../../theme/typography";
-import { BloomNotice, BloomPanel } from "../../components/BloomPanel";
+import { bloomFonts } from "../../theme/typography";
 import { BloomScreen } from "../../components/BloomScreen";
+import { BloomSheet } from "../../components/BloomSheet";
+import { Card, CardBody, Eyebrow, GroupLabel, ListRow, PillButton, Title, Toggle } from "../../ui/bloom";
 import { BloomText as Text } from "../../components/BloomText";
 import { BloomLocket } from "../../components/BloomLocket";
 import type { AccessState } from "../../navigation/accessResolver";
 import { canLoadPartnerCycleProjection, canRenderPartnerViews, type CoupleRole } from "./partnerAccess";
-import { HomeNudges } from "../home/HomeNudges";
 import { DateField } from "../logging/DateField";
+import { lastHereLabel } from "../home/usePartnerPresent";
 import { getFreshPairingCode, normalizeNickname, normalizePairingCode, syncPartnerDrafts } from "./partnerDetails";
 
 type CoupleStatus = FunctionReturnType<typeof api.queries.couples.getCoupleStatus>;
@@ -159,36 +162,29 @@ function PairingControls({
     }
   }
   return (
-    <BloomScreen palette={palette} title="Partner connection" eyebrow="YOUR SHARED SPACE" subtitle={role === "primary" ? "Create a private invitation for one partner." : "Connect with the person who invited you."}>
+    <BloomScreen palette={palette}>
+      <View style={styles.heading}>
+        <Eyebrow palette={palette}>Your shared space</Eyebrow>
+        <Title palette={palette} text={role === "primary" ? "Invite your " : "Join your "} italic="partner" />
+        <CardBody palette={palette}>{role === "primary" ? "One private invitation, for one person. Tracking alone works too." : "Enter the code your partner shared with you."}</CardBody>
+      </View>
       <BloomLocket />
       {role === "primary" ? (
-        <>
-          <BloomPanel palette={palette} variant="warm">
-          <Text style={[bloomType.section, { color: palette.foreground }]}>Invite your partner</Text>
-          {pairingCode ? (
-            <Text accessibilityLabel="Pairing code" selectable style={[styles.code, { color: palette.foreground }]}>
-              {pairingCode}
-            </Text>
-          ) : null}
-          {pairingExpiresAt ? <Text style={{ color: palette.muted }}>Expires {new Date(pairingExpiresAt).toLocaleString()}.</Text> : null}
-          {pairingCodeExpired ? <Text accessibilityRole="alert" style={{ color: palette.muted }}>Pairing code expired. Create a new one to invite your partner.</Text> : null}
-          {pairingCode ? (
+        <Card palette={palette} style={styles.center}>
+          {pairingCode ? <>
+            <Eyebrow palette={palette}>Pairing code</Eyebrow>
+            <Text accessibilityLabel="Pairing code" selectable style={[styles.code, { color: palette.foreground }]}>{pairingCode}</Text>
+            {pairingExpiresAt ? <CardBody palette={palette}>Expires {new Date(pairingExpiresAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</CardBody> : null}
             <View style={styles.actions}>
-              <Button label="Copy pairing code" onPress={() => void copyPairingCode()} dark={dark} />
-              <Button label="Share pairing code" onPress={() => void sharePairingCode()} dark={dark} />
+              <PillButton palette={palette} kind="ghost" label="Copy" accessibilityLabel="Copy pairing code" onPress={() => void copyPairingCode()} />
+              <PillButton palette={palette} label="Share" accessibilityLabel="Share pairing code" onPress={() => void sharePairingCode()} />
             </View>
-          ) : null}
-          <Button label={busy ? "Creating pairing code" : pairingCode ? "Create a new pairing code" : "Create pairing code"} disabled={busy} onPress={() => void createCode()} dark={dark} />
-          {couple.status === "pending" ? (
-            <Text style={{ color: palette.muted }}>This code can be used by one partner account.</Text>
-          ) : null}
-          </BloomPanel>
-        </>
+          </> : <CardBody palette={palette} style={styles.centerText}>Create a code and send it to your partner. It works once and expires soon.</CardBody>}
+          {pairingCodeExpired ? <Text accessibilityRole="alert" style={[styles.note, { color: palette.muted }]}>That code expired. Create a new one.</Text> : null}
+          <PillButton palette={palette} kind={pairingCode ? "ghost" : "solid"} label={busy ? "Creating…" : pairingCode ? "New code" : "Create pairing code"} accessibilityLabel={busy ? "Creating pairing code" : pairingCode ? "Create a new pairing code" : "Create pairing code"} disabled={busy} onPress={() => void createCode()} grow={false} style={styles.wide} />
+        </Card>
       ) : (
-        <>
-          <BloomPanel palette={palette} variant="sage">
-          <Text style={[bloomType.section, { color: palette.foreground }]}>Enter an invitation code</Text>
-          <Text style={{ color: palette.muted }}>Use the 6 or 12 character code shared by your partner.</Text>
+        <Card palette={palette}>
           <TextInput
             accessibilityLabel="Partner pairing code"
             autoCapitalize="characters"
@@ -198,19 +194,19 @@ function PairingControls({
             textContentType="none"
             onChangeText={setCode}
             placeholder="Pairing code"
-            style={[styles.input, { color: palette.foreground, borderColor: palette.muted }]}
+            placeholderTextColor={palette.faint}
+            style={[styles.codeInput, { color: palette.foreground, borderColor: palette.rule, backgroundColor: palette.paper2 }]}
             value={code}
           />
-          <Button label={busy ? "Connecting" : "Connect with code"} disabled={busy || !code.trim()} onPress={() => void joinCouple()} dark={dark} />
-          </BloomPanel>
-        </>
+          <PillButton palette={palette} label={busy ? "Connecting…" : "Connect"} accessibilityLabel={busy ? "Connecting" : "Connect with code"} disabled={busy || !code.trim()} onPress={() => void joinCouple()} grow={false} style={styles.wide} />
+        </Card>
       )}
-      {message ? <BloomNotice palette={palette} alert>{message}</BloomNotice> : null}
-      <Button label={busy ? "Please wait" : "Sign out"} disabled={busy} onPress={() => {
+      {message ? <Text accessibilityRole="alert" style={[styles.note, { color: palette.accentInk }]}>{message}</Text> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel={busy ? "Please wait" : "Sign out"} disabled={busy} onPress={() => {
         setBusy(true);
         setMessage(null);
         void signOut().catch(() => setMessage("Unable to sign out. Try again.")).finally(() => setBusy(false));
-      }} dark={dark} />
+      }} style={styles.quietLink}><Text style={[styles.quietText, { color: palette.faint }]}>Sign out</Text></Pressable>
     </BloomScreen>
   );
 }
@@ -236,6 +232,8 @@ function ActivePartnerView({
   const updateConnectedSinceDate = useMutation(api.mutations.couples.updateConnectedSinceDate);
   const updatePartnerNickname = useMutation(api.mutations.couples.updatePartnerNickname);
   const [detailsBusy, setDetailsBusy] = useState(false);
+  const [sheet, setSheet] = useState<"nickname" | "date" | null>(null);
+  const router = useRouter();
   const [detailsMessage, setDetailsMessage] = useState<string | null>(null);
   const [drafts, setDrafts] = useState({
     connectedSinceDate: couple.connectedSinceDate ?? "",
@@ -314,39 +312,64 @@ function ActivePartnerView({
     ]);
   }
 
+  const partnerName = couple.partner?.nickname || couple.partner?.displayName || couple.partner?.name || "Your partner";
+  const sinceLabel = couple.connectedSinceDate ? new Date(`${couple.connectedSinceDate}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null;
   return (
-    <BloomScreen palette={palette} title="Partner connection" eyebrow="YOUR SHARED SPACE" subtitle={couple.partner?.displayName ? `Connected with ${couple.partner.displayName}.` : "Your partner is connected."}>
-      <BloomLocket />
-      <PresenceStatus dark={dark} />
-      <BloomPanel palette={palette} variant="warm">
-        <Text accessibilityRole="header" style={[styles.subheading, { color: palette.foreground }]}>Relationship date</Text>
-        <Text style={{ color: palette.muted }}>Used for anniversary moments in your shared space.</Text>
-        {couple.anniversary ? <Text style={{ color: palette.foreground }}>{couple.anniversary.headline} · {couple.anniversary.body}</Text> : null}
-        <DateField label="Relationship date" value={drafts.connectedSinceDate} onChange={(connectedSinceDate) => setDrafts((current) => syncPartnerDrafts(current, { connectedSinceDate }))} palette={palette} disabled={detailsBusy} clearable />
-        <Button label={detailsBusy ? "Saving relationship details" : drafts.connectedSinceDate ? "Save relationship date" : "Clear relationship date"} disabled={detailsBusy} onPress={() => void saveConnectedSinceDate()} dark={dark} />
-        <Text accessibilityRole="header" style={[styles.subheading, { color: palette.foreground }]}>Partner nickname</Text>
-        <Text style={{ color: palette.muted }}>Private to your account. It only changes how your partner appears for you.</Text>
-        <TextInput accessibilityLabel="Private partner nickname" editable={!detailsBusy} maxLength={40} onChangeText={(partnerNickname) => setDrafts((current) => syncPartnerDrafts(current, { partnerNickname }))} placeholder={couple.partner?.name ?? "Partner name"} value={drafts.partnerNickname} style={[styles.input, { color: palette.foreground, borderColor: palette.muted }]} />
-        <Button label="Save nickname" disabled={detailsBusy} onPress={() => void savePartnerNickname()} dark={dark} />
-        {detailsMessage ? <BloomNotice palette={palette} alert>{detailsMessage}</BloomNotice> : null}
-      </BloomPanel>
-      {role === "primary" ? (
-        <>
-          <BloomPanel palette={palette} variant="sage">
-            <Text accessibilityRole="header" style={[styles.subheading, { color: palette.foreground }]}>Sharing controls</Text>
-            <Text style={{ color: palette.muted }}>Choose what your partner can see or add. Changes take effect when saved.</Text>
-            <Toggle label="Cycle phase" value={settings.phase} onChange={(value) => void setSharing("sharingPhase", value)} dark={dark} disabled={sharingBusy} />
-            <Toggle label="Pain details" value={settings.pain} onChange={(value) => void setSharing("sharingPain", value)} dark={dark} disabled={sharingBusy} />
-            <Toggle label="Partner period logging" value={settings.periodWrite} onChange={(value) => void setSharing("sharingPeriodWrite", value)} dark={dark} disabled={sharingBusy} />
-            {sharingBusy ? <Text accessibilityRole="progressbar" style={{ color: palette.muted }}>Saving sharing setting…</Text> : null}
-          </BloomPanel>
-          <Button label="Revoke partner access" onPress={confirmRevoke} dark={dark} destructive />
-        </>
-      ) : (
+    <BloomScreen palette={palette}>
+      <View style={styles.topRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.canGoBack() ? router.back() : router.push("/(app)")} style={styles.back}>
+          <Ionicons name="chevron-back" size={20} color={palette.accent} />
+          <Text style={[styles.backText, { color: palette.accent }]}>Back</Text>
+        </Pressable>
+      </View>
+      <View style={styles.hero}>
+        <BloomLocket />
+        <Title palette={palette} text={partnerName} size={30} style={styles.centerText} />
+        <PresenceStatus dark={dark} />
+        {couple.anniversary ? <Text style={[styles.anniversary, { color: palette.accent }]}>{couple.anniversary.headline}</Text> : sinceLabel ? <Text style={[styles.anniversary, { color: palette.muted }]}>Together since {sinceLabel}</Text> : null}
+      </View>
+
+      <GroupLabel palette={palette}>You two</GroupLabel>
+      <Card palette={palette} padded={false} style={styles.group}>
+        <ListRow palette={palette} icon="create-outline" label="Nickname" sub="Only you see it" meta={couple.partner?.nickname || "Add"} onPress={() => setSheet("nickname")} />
+        <ListRow palette={palette} icon="calendar-outline" label="Together since" sub="For anniversary moments" meta={sinceLabel ?? "Add"} onPress={() => setSheet("date")} last />
+      </Card>
+      {detailsMessage && !sheet ? <Text accessibilityLiveRegion="polite" style={[styles.note, { color: palette.muted }]}>{detailsMessage}</Text> : null}
+
+      {role === "primary" ? <>
+        <GroupLabel palette={palette}>{`What ${partnerName} can see`}</GroupLabel>
+        <Card palette={palette} padded={false} style={styles.group}>
+          <ListRow palette={palette} icon="calendar-outline" label="Phase and period timing" trailing={<Toggle palette={palette} accessibilityLabel="Cycle phase" value={settings.phase} disabled={sharingBusy} onValueChange={(value) => void setSharing("sharingPhase", value)} />} />
+          <ListRow palette={palette} icon="pulse-outline" label="Pain check-ins" trailing={<Toggle palette={palette} accessibilityLabel="Pain details" value={settings.pain} disabled={sharingBusy} onValueChange={(value) => void setSharing("sharingPain", value)} />} />
+          <ListRow palette={palette} icon="water-outline" label={`Let ${partnerName} log my period`} sub={settings.phase ? null : "Needs phase sharing on"} last
+            trailing={<Toggle palette={palette} accessibilityLabel="Partner period logging" value={settings.periodWrite} disabled={sharingBusy || !settings.phase} onValueChange={(value) => void setSharing("sharingPeriodWrite", value)} />} />
+        </Card>
+      </> : <>
+        <GroupLabel palette={palette}>{`What ${partnerName} shares`}</GroupLabel>
+        <Card palette={palette} padded={false} style={styles.group}>
+          <ListRow palette={palette} icon="calendar-outline" label="Phase and period timing" meta={settings.phase ? "Shared" : "Private"} />
+          <ListRow palette={palette} icon="pulse-outline" label="Pain check-ins" meta={settings.pain ? "Shared" : "Private"} />
+          <ListRow palette={palette} icon="water-outline" label="You can log their period" meta={settings.periodWrite ? "Yes" : "No"} last />
+        </Card>
         <PartnerCycleSummary role={role} sharingPhase={settings.phase} dark={dark} />
-      )}
-      <HomeNudges dark={dark} />
-      {error ? <BloomNotice palette={palette} alert>{error}</BloomNotice> : null}
+      </>}
+      {error ? <Text accessibilityRole="alert" style={[styles.note, { color: palette.accentInk }]}>{error}</Text> : null}
+      {role === "primary" ? <Pressable accessibilityRole="button" accessibilityLabel="Revoke partner access" onPress={confirmRevoke} style={styles.quietLink}>
+        <Text style={[styles.quietText, { color: palette.accent }]}>Disconnect from {partnerName}</Text>
+      </Pressable> : null}
+
+      <BloomSheet visible={sheet === "nickname"} onClose={() => setSheet(null)} palette={palette} title="A private nickname" subtitle={`Only changes how ${couple.partner?.displayName || couple.partner?.name || "they"} appear for you.`}>
+        <TextInput accessibilityLabel="Private partner nickname" editable={!detailsBusy} maxLength={40} autoFocus onChangeText={(partnerNickname) => setDrafts((current) => syncPartnerDrafts(current, { partnerNickname }))}
+          placeholder={couple.partner?.name ?? "Partner name"} placeholderTextColor={palette.faint} value={drafts.partnerNickname}
+          style={[styles.input, { color: palette.foreground, borderColor: palette.rule, backgroundColor: palette.card }]} />
+        {detailsMessage ? <Text style={[styles.note, { color: palette.muted }]}>{detailsMessage}</Text> : null}
+        <PillButton palette={palette} label={detailsBusy ? "Saving…" : "Save nickname"} disabled={detailsBusy} onPress={() => void savePartnerNickname().then(() => setSheet(null))} grow={false} style={styles.go} />
+      </BloomSheet>
+      <BloomSheet visible={sheet === "date"} onClose={() => setSheet(null)} palette={palette} title="Together since" subtitle="Used for anniversary moments in your shared space.">
+        <DateField label="Relationship date" value={drafts.connectedSinceDate} onChange={(connectedSinceDate) => setDrafts((current) => syncPartnerDrafts(current, { connectedSinceDate }))} palette={palette} disabled={detailsBusy} clearable />
+        {detailsMessage ? <Text style={[styles.note, { color: palette.muted }]}>{detailsMessage}</Text> : null}
+        <PillButton palette={palette} label={detailsBusy ? "Saving…" : drafts.connectedSinceDate ? "Save relationship date" : "Clear relationship date"} disabled={detailsBusy} onPress={() => void saveConnectedSinceDate().then(() => setSheet(null))} grow={false} style={styles.go} />
+      </BloomSheet>
     </BloomScreen>
   );
 }
@@ -364,20 +387,8 @@ function PartnerCycleSummary({ role, sharingPhase, dark }: { role: CoupleRole; s
   const phase = projection && "phase" in projection && projection.phase
     ? projection.phase
     : cycle?.cycleInfo?.phase ?? null;
-  return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={[styles.subheading, { color: palette.foreground }]}>Shared cycle update</Text>
-      {!sharingPhase ? (
-        <Text style={{ color: palette.muted }}>Cycle phase is not shared.</Text>
-      ) : cycle === undefined ? (
-        <Text accessibilityRole="progressbar" style={{ color: palette.muted }}>Loading shared update…</Text>
-      ) : phase ? (
-        <Text style={{ color: palette.foreground }}>Current phase: {phase}</Text>
-      ) : (
-        <Text style={{ color: palette.muted }}>{cycle.message ?? status ?? "No shared update is available."}</Text>
-      )}
-    </View>
-  );
+  if (!sharingPhase || cycle === undefined || phase) return <></>;
+  return <Text style={[styles.note, { color: palette.muted }]}>{cycle.message ?? status ?? "No shared update is available."}</Text>;
 }
 
 function PresenceStatus({ dark }: { dark: boolean }): React.JSX.Element {
@@ -388,59 +399,33 @@ function PresenceStatus({ dark }: { dark: boolean }): React.JSX.Element {
     ? "Checking recent activity…"
     : presence?.isPresent
       ? "Recently active"
-      : presence?.lastSeen
-        ? `Last active ${new Date(presence.lastSeen).toLocaleString()}`
-        : "No recent activity";
-  return <Text accessibilityLabel={`Partner activity: ${label}`} style={{ color: palette.muted }}>{label}</Text>;
-}
-
-function Toggle({ label, value, onChange, dark, disabled = false }: { label: string; value: boolean; onChange: (value: boolean) => void; dark: boolean; disabled?: boolean }): React.JSX.Element {
-  const palette = dark ? mobileColors.dark : mobileColors.light;
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: value, disabled }}
-      disabled={disabled}
-      onPress={() => onChange(!value)}
-      style={[styles.toggle, { borderBottomColor: palette.border }]}
-    >
-      <Text style={{ color: palette.foreground }}>{label}</Text>
-      <View style={[styles.statePill, { backgroundColor: value ? palette.highlight : palette.background }]}>
-        <Text style={{ color: value ? palette.accent : palette.muted, fontWeight: "700" }}>{value ? "On" : "Off"}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function Button({ label, onPress, disabled = false, dark, destructive = false }: { label: string; onPress: () => void; disabled?: boolean; dark: boolean; destructive?: boolean }): React.JSX.Element {
-  const palette = dark ? mobileColors.dark : mobileColors.light;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.actionButton, { borderColor: destructive ? palette.accent : palette.muted, opacity: disabled ? 0.5 : 1 }]}
-    >
-      <Text style={{ color: destructive ? palette.accent : palette.foreground }}>{label}</Text>
-    </Pressable>
-  );
+      : lastHereLabel(presence?.lastSeen) ?? "Not here recently";
+  return <Text accessibilityLabel={`Partner activity: ${label}`} style={[styles.presence, { color: presence?.isPresent ? palette.online : palette.muted }]}>{presence?.isPresent ? "● Here now" : label}</Text>;
 }
 
 function Message({ text, dark }: { text: string; dark: boolean }): React.JSX.Element {
   const palette = dark ? mobileColors.dark : mobileColors.light;
-  return <BloomScreen palette={palette}><BloomPanel palette={palette}><Text style={[bloomType.body, { color: palette.foreground }]}>{text}</Text></BloomPanel></BloomScreen>;
+  return <BloomScreen palette={palette}><Text style={[styles.note, { color: palette.muted, marginTop: 24 }]}>{text}</Text></BloomScreen>;
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  subheading: { fontSize: 17, fontWeight: "700" },
-  code: { fontSize: 24, fontWeight: "700", letterSpacing: 3, paddingVertical: 8 },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 8, padding: 12 },
-  actionButton: { minHeight: 48, justifyContent: "center", alignItems: "center", borderWidth: 1, borderRadius: 8, paddingHorizontal: 12 },
-  toggle: { minHeight: 52, flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  statePill: { minWidth: 48, alignItems: "center", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
-  section: { gap: 8, paddingVertical: 8 },
+  heading: { gap: 4, marginTop: 6 },
+  topRow: { minHeight: 36, justifyContent: "center", marginTop: 4 },
+  back: { flexDirection: "row", alignItems: "center", gap: 1 },
+  backText: { fontFamily: bloomFonts.semibold, fontSize: 15, lineHeight: 20 },
+  hero: { alignItems: "center", gap: 6 },
+  center: { alignItems: "center", gap: 10 },
+  centerText: { textAlign: "center" },
+  presence: { fontFamily: bloomFonts.medium, fontSize: 13.5, lineHeight: 18 },
+  anniversary: { fontFamily: bloomFonts.semibold, fontSize: 13.5, lineHeight: 18 },
+  group: { paddingHorizontal: 14, paddingVertical: 2 },
+  actions: { flexDirection: "row", gap: 8, alignSelf: "stretch" },
+  wide: { alignSelf: "stretch", minHeight: 48, borderRadius: 24 },
+  go: { minHeight: 50, borderRadius: 25 },
+  code: { fontFamily: bloomFonts.display, fontSize: 38, lineHeight: 44, letterSpacing: 6 },
+  codeInput: { fontFamily: bloomFonts.semibold, fontSize: 22, letterSpacing: 4, textAlign: "center", minHeight: 58, borderWidth: 1, borderRadius: 18, marginBottom: 12 },
+  input: { fontFamily: bloomFonts.regular, fontSize: 15.5, minHeight: 50, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14 },
+  note: { fontFamily: bloomFonts.medium, fontSize: 13.5, lineHeight: 19, textAlign: "center" },
+  quietLink: { alignSelf: "center", paddingVertical: 12 },
+  quietText: { fontFamily: bloomFonts.semibold, fontSize: 14, lineHeight: 19 },
 });
