@@ -27,6 +27,9 @@ export function UpdatesPrompt({ palette, role, partnerName }: { palette: MobileP
   const me = useQuery(api.queries.users.getMe, online ? {} : "skip");
   const dismissedKey = me?._id ? `${DISMISSED_KEY}-${me._id.replace(/[^A-Za-z0-9._-]/g, "")}` : null;
   const setPreference = useMutation(api.mutations.notifications.setMyPreference);
+  const setPushPreference = useMutation(api.mutations.pushDevices.setMyPushPreference);
+  // Only offer this when the server's in-app inbox is actually on.
+  const inboxAvailable = useQuery(api.queries.notifications.getMyInboxAvailability, online ? {} : "skip");
   const pushDeps = usePushRegistrationDeps();
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +38,7 @@ export function UpdatesPrompt({ palette, role, partnerName }: { palette: MobileP
     void SecureStore.getItemAsync(dismissedKey).then((value) => setDismissed(value === "1")).catch(() => setDismissed(false));
   }, [dismissedKey]);
 
-  if (dismissed !== false || !preferences) return null;
+  if (dismissed !== false || !preferences || inboxAvailable !== true) return null;
   const targets = getVisibleNotificationPurposes(role).filter((purpose) => RELATIONSHIP_PURPOSES.has(purpose));
   const byPurpose = new Map(preferences.map((preference) => [preference.purpose, preference]));
   const off = targets.filter((purpose) => byPurpose.get(purpose)?.inAppEnabled !== true);
@@ -50,8 +53,19 @@ export function UpdatesPrompt({ palette, role, partnerName }: { palette: MobileP
         const current = byPurpose.get(purpose);
         await setPreference({ purpose, inAppEnabled: true, ...(current?.localReminderTime === undefined ? {} : { localReminderTime: current.localReminderTime }) });
       }
-      if (Platform.OS === "android") await enablePushOnThisDevice(pushDeps).catch(() => undefined);
-      showToast("Updates are on");
+      let pushNote = "";
+      if (Platform.OS === "android") {
+        // Push needs the device registered AND push enabled per purpose (server checks both).
+        const result = await enablePushOnThisDevice(pushDeps).catch(() => ({ status: "token_unavailable" as const }));
+        if (result.status === "enabled") {
+          for (const purpose of targets) {
+            await setPushPreference({ purpose: purpose as never, pushEnabled: true }).catch(() => undefined);
+          }
+        } else {
+          pushNote = result.status === "permission_denied" ? " · notifications are blocked in system settings" : " · push isn’t available on this device right now";
+        }
+      }
+      showToast(`Updates are on${pushNote}`);
       dismiss();
     } catch {
       showToast("Couldn’t turn updates on. Try again in You.");
