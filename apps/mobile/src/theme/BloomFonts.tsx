@@ -6,6 +6,7 @@ import { mobileColors } from "./tokens";
 export function BloomFonts({ children }: React.PropsWithChildren): React.JSX.Element {
   const [loaded, error] = useFonts({
     DMSerifDisplay: require("../../assets/fonts/DMSerifDisplay-Regular.ttf"),
+    DMSerifDisplayItalic: require("../../assets/fonts/DMSerifDisplay-Italic.ttf"),
     DMSans: require("../../assets/fonts/DMSans-Regular.ttf"),
     DMSansMedium: require("../../assets/fonts/DMSans-Medium.ttf"),
     DMSansSemiBold: require("../../assets/fonts/DMSans-SemiBold.ttf"),

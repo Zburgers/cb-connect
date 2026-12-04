@@ -2,6 +2,7 @@ import type { TextStyle } from "react-native";
 
 export const bloomFonts = {
   display: "DMSerifDisplay",
+  displayItalic: "DMSerifDisplayItalic",
   regular: "DMSans",
   medium: "DMSansMedium",
   semibold: "DMSansSemiBold",

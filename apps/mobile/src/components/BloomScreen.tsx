@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, typ
 import type { MobilePalette } from "../theme/tokens";
 import { bloomType } from "../theme/typography";
 import { dockScroll } from "./dockContext";
+import { DOCK_CLEARANCE } from "./bloomDockModel";
 
 export function BloomScreen({ palette, children, title, subtitle, eyebrow, headerAction, contentContainerStyle, style, ...props }: ScrollViewProps & {
   palette: MobilePalette;
@@ -29,8 +30,9 @@ export function BloomScreen({ palette, children, title, subtitle, eyebrow, heade
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  screen: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 28 },
-  content: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 20 },
+  // Bottom clearance keeps the last item above the floating dock.
+  screen: { flexGrow: 1, paddingHorizontal: 18, paddingTop: 10, paddingBottom: DOCK_CLEARANCE },
+  content: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 12 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   title: { flex: 1, flexShrink: 1 },
 });

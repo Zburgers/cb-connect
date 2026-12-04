@@ -35,7 +35,7 @@ describe("mobile foundation route boundary", () => {
     expect(chat).toContain("guard?.couple?.isLinked === true");
     expect(chat).toContain('couple.status === "active"');
     expect(chat).toContain("relationshipGeneration");
-    expect(chat).toContain("KeyboardAvoidingView");
+    expect(chat).toContain("<CoupleChat");
     expect(partner).not.toContain("<CoupleChat");
     // Bloom v2: Today's header owns the inbox bell and the avatar link into Us (chat).
     const header = readFileSync(new URL("../features/home/TodayHeader.tsx", import.meta.url), "utf8");

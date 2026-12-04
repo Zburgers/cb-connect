@@ -3,6 +3,7 @@ import { Animated, Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
+import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import type { Tabs } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { mobileColors, type MobilePalette, type PhaseKey } from "../theme/tokens";
@@ -25,7 +26,11 @@ type LayoutProps = NavigatorLayoutProps & {
   action?: DockAction | null;
 };
 
-/** The dock and scene occupy separate rows so their touch areas cannot overlap. */
+/**
+ * The scene fills the whole screen and the glass dock floats over it, so the
+ * dock blurs real content (as in the prototype). Screens leave DOCK_CLEARANCE
+ * at the bottom so their last item scrolls clear of the dock.
+ */
 export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = null, together = false, action = null, ...navigationProps }: LayoutProps): React.JSX.Element {
   const blurTarget = useRef<View>(null);
   const palette = dark ? mobileColors.dark : mobileColors.light;
@@ -43,7 +48,7 @@ export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = n
   const setDockMinimized = useCallback((next: boolean) => {
     setMinimized((current) => {
       if (current === next) return current;
-      LayoutAnimation.configureNext(LayoutAnimation.create(320, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.scaleXY));
+      LayoutAnimation.configureNext(LayoutAnimation.create(320, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
       return next;
     });
   }, []);
@@ -51,7 +56,7 @@ export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = n
     const y = event.nativeEvent.contentOffset.y;
     setMinimized((current) => {
       const next = nextDockMinimized(current, lastY.current, y);
-      if (next !== current) LayoutAnimation.configureNext(LayoutAnimation.create(320, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.scaleXY));
+      if (next !== current) LayoutAnimation.configureNext(LayoutAnimation.create(320, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
       return next;
     });
     lastY.current = y;
@@ -63,23 +68,44 @@ export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = n
   const dockVisible = showDock && !keyboardVisible &&
     navigationProps.state.routes.some((route) => dockRoutes.includes(route.name));
   return <View style={styles.fill}>
-    <BlurTargetView ref={blurTarget} style={StyleSheet.absoluteFill} pointerEvents="none">
-      <MoodBackground phase={phase} together={together} dark={dark} background={palette.background} />
-    </BlurTargetView>
+    <BlurTargetView ref={blurTarget} style={StyleSheet.absoluteFill}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <MoodBackground phase={phase} together={together} dark={dark} background={palette.background} />
+      </View>
     <View style={[styles.scene, { paddingTop: insets.top, paddingBottom: dockVisible || keyboardVisible ? 0 : insets.bottom }]}>
         {children}
     </View>
-    {dockVisible ? <BloomTabBar {...navigationProps} dark={dark} palette={palette} blurTarget={blurTarget} dockRoutes={dockRoutes} minimized={minimized} onExpand={() => setDockMinimized(false)} action={action} /> : null}
+    </BlurTargetView>
+    {dockVisible ? <View pointerEvents="box-none" style={styles.dockLayer}>
+      <BloomTabBar {...navigationProps} dark={dark} palette={palette} blurTarget={blurTarget} dockRoutes={dockRoutes} minimized={minimized} onExpand={() => setDockMinimized(false)} action={action} />
+    </View> : null}
   </View>;
 }
 
+/** Apple's own Liquid Glass when the OS has it (iOS 26+). */
+export const nativeGlass = Platform.OS === "ios" && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+/**
+ * Fallback glass for Android and older iOS: a blur with a very faint edge.
+ * On iOS 26+ the dock uses native GlassView instead (see GlassShape).
+ */
 function GlassSurface({ blur, dark, palette, blurTarget, radius }: { blur: boolean; dark: boolean; palette: MobilePalette; blurTarget: React.RefObject<View | null>; radius: number }) {
   return <>
-    {blur ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={42} blurReductionFactor={2} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
+    {blur ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={dark ? 36 : 30} blurReductionFactor={2} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
     <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { backgroundColor: blur ? palette.dockTint : palette.surface }]} />
-    <LinearGradient pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" colors={palette.reflection} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1, borderColor: palette.rim }]} />
+    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.rimSoft }]} />
   </>;
+}
+
+/** A glass shape: native interactive Liquid Glass on iOS 26+, the blur fallback elsewhere. */
+function GlassShape({ style, radius, dark, palette, blur, blurTarget, children, interactive = true, ...rest }: React.ComponentProps<typeof View> & { radius: number; dark: boolean; palette: MobilePalette; blur: boolean; blurTarget: React.RefObject<View | null>; interactive?: boolean }) {
+  if (nativeGlass) {
+    return <GlassView {...rest} glassEffectStyle="regular" isInteractive={interactive} colorScheme={dark ? "dark" : "light"} style={[style, { borderRadius: radius }]}>{children}</GlassView>;
+  }
+  return <View {...rest} style={[style, { borderRadius: radius, overflow: "hidden" }]}>
+    <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={radius} />
+    {children}
+  </View>;
 }
 
 export function BloomTabBar({ state, descriptors, navigation, dark, palette, blurTarget, dockRoutes, minimized = false, onExpand, action = null, keyboardVisible = false }: Omit<LayoutProps, "children" | "showDock" | "phase" | "together"> & {
@@ -180,14 +206,13 @@ export function BloomTabBar({ state, descriptors, navigation, dark, palette, blu
   if (largeText) {
     const geometry = getBloomDockGeometry(width - insets.left - insets.right, fontScale, routes.length);
     return <View style={[styles.dockRow, { paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }]}>
-      <View testID="bloom-glass-dock" style={[styles.pill, { width: geometry.width, borderRadius: 26, padding: 6 }]}>
-        <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={26} />
+      <GlassShape testID="bloom-glass-dock" radius={26} dark={dark} palette={palette} blur={blur} blurTarget={blurTarget} interactive={false} style={{ width: geometry.width, padding: 6 }}>
         <View accessibilityRole="tablist">
           {Array.from({ length: Math.ceil(routes.length / geometry.columns) }, (_, row) => <View key={row} style={styles.items}>
             {routes.slice(row * geometry.columns, (row + 1) * geometry.columns).map((route, i) => item(route, row * geometry.columns + i, geometry.itemWidth))}
           </View>)}
         </View>
-      </View>
+      </GlassShape>
       {action ? <ActionButton action={action} blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} /> : null}
     </View>;
   }
@@ -195,41 +220,44 @@ export function BloomTabBar({ state, descriptors, navigation, dark, palette, blu
   const active = routes[Math.max(0, activeIndex)];
   const lensScaleY = stretch.interpolate({ inputRange: [1, 1.4], outputRange: [1, 0.86], extrapolate: "clamp" });
   const lensPress = press.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
-  return <View style={[styles.dockRow, styles.splitRow, { paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]}>
+  const Group = nativeGlass ? GlassContainer : View;
+  return <Group spacing={nativeGlass ? 14 : undefined} style={[styles.dockRow, styles.splitRow, { paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]}>
     <View ref={pillRef} testID="bloom-glass-dock" collapsable={false} onLayout={() => pillRef.current?.measureInWindow((x) => { pillX.current = x; })}
-      style={[styles.pill, { width: minimized ? DOCK_HEIGHT : split.pillWidth, height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2, shadowColor: palette.foreground }]} {...dragHandlers}>
-      <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={DOCK_HEIGHT / 2} />
-      {!minimized && activeIndex >= 0 ? <Animated.View testID="bloom-dock-lens" pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-        style={[styles.lens, { width: split.itemWidth, height: split.itemHeight, borderRadius: split.itemHeight / 2, backgroundColor: palette.dockSelection, borderColor: palette.rim, transform: [{ translateX: position }, { scaleX: Animated.multiply(stretch, lensPress) }, { scaleY: Animated.multiply(lensScaleY, lensPress) }] }]}>
-        <LinearGradient colors={[palette.lens, "transparent"]} pointerEvents="none" style={styles.lensSheen} />
-      </Animated.View> : null}
-      <View accessibilityRole="tablist" style={styles.items}>
-        {minimized && active ? item(active, Math.max(0, activeIndex), DOCK_HEIGHT - DOCK_PADDING * 2, true) : routes.map((route, index) => item(route, index, split.itemWidth))}
-      </View>
+      style={[styles.pillFrame, { width: minimized ? DOCK_HEIGHT : split.pillWidth, height: DOCK_HEIGHT }, nativeGlass ? null : { shadowColor: "#000" }]} {...dragHandlers}>
+      <GlassShape radius={DOCK_HEIGHT / 2} dark={dark} palette={palette} blur={blur} blurTarget={blurTarget} style={styles.pillGlass}>
+        {!minimized && activeIndex >= 0 ? <Animated.View testID="bloom-dock-lens" pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[styles.lens, { width: split.itemWidth, height: split.itemHeight, borderRadius: split.itemHeight / 2, backgroundColor: palette.dockSelection, transform: [{ translateX: position }, { scaleX: Animated.multiply(stretch, lensPress) }, { scaleY: Animated.multiply(lensScaleY, lensPress) }] }]} /> : null}
+        <View accessibilityRole="tablist" style={styles.items}>
+          {minimized && active ? item(active, Math.max(0, activeIndex), DOCK_HEIGHT - DOCK_PADDING * 2, true) : routes.map((route, index) => item(route, index, split.itemWidth))}
+        </View>
+      </GlassShape>
     </View>
     {action ? <ActionButton action={action} blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} /> : null}
-  </View>;
+  </Group>;
 }
 
 function ActionButton({ action, blur, dark, palette, blurTarget }: { action: DockAction; blur: boolean; dark: boolean; palette: MobilePalette; blurTarget: React.RefObject<View | null> }) {
   return <Pressable testID="bloom-dock-action" accessibilityRole="button" accessibilityLabel={action.label} onPress={action.onPress}
-    style={({ pressed }) => [styles.action, { shadowColor: palette.foreground, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
-    <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={DOCK_HEIGHT / 2} />
-    <View accessible={false} importantForAccessibility="no-hide-descendants">{action.icon}</View>
+    style={({ pressed }) => [styles.action, nativeGlass ? null : { shadowColor: "#000" }, { transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+    <GlassShape radius={DOCK_HEIGHT / 2} dark={dark} palette={palette} blur={blur} blurTarget={blurTarget} style={styles.actionGlass}>
+      <View accessible={false} importantForAccessibility="no-hide-descendants">{action.icon}</View>
+    </GlassShape>
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  scene: { flex: 1, minHeight: 0, overflow: "hidden" },
-  dockRow: { flexShrink: 0, alignItems: "center", paddingTop: 8 },
+  scene: { flex: 1, minHeight: 0 },
+  dockLayer: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  dockRow: { alignItems: "center", paddingTop: 8 },
   splitRow: { flexDirection: "row", justifyContent: "center", gap: DOCK_GAP },
-  pill: { padding: DOCK_PADDING, overflow: "hidden", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 18, elevation: 6 },
+  pillFrame: { shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 16 },
+  pillGlass: { flex: 1, padding: DOCK_PADDING },
   // Explicit rows keep fractional Yoga widths from wrapping the final tab.
   items: { flexDirection: "row", flexWrap: "nowrap" },
-  lens: { position: "absolute", left: DOCK_PADDING, top: DOCK_PADDING, borderWidth: 1, overflow: "hidden" },
-  lensSheen: { position: "absolute", top: 0, left: 0, right: 0, height: 22 },
+  lens: { position: "absolute", left: DOCK_PADDING, top: DOCK_PADDING },
   item: { justifyContent: "center", alignItems: "center", paddingHorizontal: 2, gap: 2 },
   label: { textAlign: "center", flexShrink: 1 },
-  action: { width: DOCK_HEIGHT, height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2, overflow: "hidden", alignItems: "center", justifyContent: "center", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 18, elevation: 6 },
+  action: { width: DOCK_HEIGHT, height: DOCK_HEIGHT, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 16 },
+  actionGlass: { flex: 1, alignItems: "center", justifyContent: "center" },
 });

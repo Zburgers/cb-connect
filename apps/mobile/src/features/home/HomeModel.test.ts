@@ -142,8 +142,8 @@ it("wires Home nudges to the bounded Convex APIs and transient presence", async 
   expect(source).toContain("api.queries.nudges.latestReceived");
   expect(source).toContain("api.mutations.nudges.send");
   expect(source).toContain("api.mutations.nudges.markSeen");
-  expect(source).toContain("api.queries.presence.getPartnerPresence");
-  expect(source).toContain("presence.expiresAt > now");
+  // Replying or dismissing marks the nudge seen so it does not reappear.
+  expect(source).toContain("await markSeen({ nudgeId: latest._id })");
   expect(source).toContain('linked ? {} : "skip"');
   expect(source).not.toMatch(/AsyncStorage|SecureStore|FileSystem/);
 });

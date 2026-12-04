@@ -1,35 +1,28 @@
 import { useContext, useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, useColorScheme, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { api } from "../../convex/api";
 import { loggingApi } from "./loggingApi";
 import { AccessContext } from "../../navigation/accessContext";
-import { mobileColors } from "../../theme/tokens";
-import { BloomNotice, BloomPanel } from "../../components/BloomPanel";
+import { mobileColors, type MobilePalette } from "../../theme/tokens";
 import { CycleOverview } from "../cycle/CycleOverview";
-import { calendarEstimatesAllowed } from "../cycle/todayModel";
+import { calendarEstimatesAllowed, ringFromDashboard } from "../cycle/todayModel";
+import { addDays, daysBetween, formatRange, formatShortDate } from "../cycle/cycleVisualModel";
 import { BloomScreen } from "../../components/BloomScreen";
-import { bloomType } from "../../theme/typography";
+import { BloomSheet } from "../../components/BloomSheet";
+import { bloomFonts } from "../../theme/typography";
 import { BloomText as Text } from "../../components/BloomText";
+import { Card, Chip, Eyebrow, GroupLabel, ListRow, PillButton, Title } from "../../ui/bloom";
+import { FEELINGS, feelingForScore } from "../home/FeelCard";
 import { dateDaysAgo, isValidTimeZone, localDate, loggingErrorMessage, periodSuccessMessage } from "./logging";
 import { DateField } from "./DateField";
 import { buildHistoryCsv, historyCsvFilename } from "./historyExport";
 
-function Action({ label, onPress, disabled, selected = false }: { label: string; onPress: () => void; disabled: boolean; selected?: boolean }) {
-  const palette = mobileColors[useColorScheme() === "dark" ? "dark" : "light"];
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} style={[styles.button, { backgroundColor: selected ? palette.accent : palette.surface, borderColor: selected ? palette.accent : palette.outline }, disabled && styles.disabled]}><Text allowFontScaling style={[styles.buttonText, { color: selected ? palette.onAccent : palette.foreground }]}>{label}</Text></Pressable>;
-}
-
 type PainTag = "cramps" | "headache" | "back" | "fatigue" | "other";
 type PainDraft = { score: string; tags: PainTag[]; note: string };
-function Confirmation({ label, checked, hint, onPress, disabled, palette }: { label: string; checked: boolean; hint: string; onPress: () => void; disabled: boolean; palette: (typeof mobileColors)["light"] | (typeof mobileColors)["dark"] }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress} style={[styles.confirmation, { borderColor: palette.outline }, disabled && styles.disabled]}>
-    <Text style={{ color: palette.foreground }}>{checked ? "☑" : "☐"} {label}</Text>
-    <Text style={{ color: palette.muted }}>{hint}</Text>
-  </Pressable>;
-}
 
 const painTagLabels: Record<string, string> = {
   cramps: "Cramps",
@@ -39,10 +32,25 @@ const painTagLabels: Record<string, string> = {
   other: "Something else",
 };
 
-function certaintyLabel(certainty: "exact" | "approximate" | "legacy_unknown") {
-  if (certainty === "exact") return "Exact observation";
-  if (certainty === "approximate") return "Approximate observation";
-  return "Legacy fact needs review";
+function certaintyLabel(certainty: "exact" | "approximate" | "legacy_unknown" | undefined) {
+  if (certainty === "approximate") return "approximate";
+  if (certainty === "legacy_unknown") return "needs review";
+  return null;
+}
+
+function Confirmation({ label, checked, hint, onPress, disabled, palette }: { label: string; checked: boolean; hint: string; onPress: () => void; disabled: boolean; palette: MobilePalette }) {
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress}
+    style={[styles.confirm, { borderColor: palette.rule, opacity: disabled ? 0.5 : 1 }]}>
+    <Ionicons name={checked ? "checkbox" : "square-outline"} size={20} color={checked ? palette.online : palette.faint} />
+    <View style={styles.flex}>
+      <Text style={[styles.confirmLabel, { color: palette.foreground }]}>{label}</Text>
+      <Text style={[styles.hint, { color: palette.muted }]}>{hint}</Text>
+    </View>
+  </Pressable>;
+}
+
+function FieldLabel({ palette, children }: { palette: MobilePalette; children: string }) {
+  return <Eyebrow palette={palette} style={styles.fieldLabel}>{children}</Eyebrow>;
 }
 
 export function LoggingScreen() {
@@ -92,6 +100,7 @@ export function LoggingScreen() {
   const [editEndCertainty, setEditEndCertainty] = useState<"exact" | "approximate">("approximate");
   const [deleteConfirming, setDeleteConfirming] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [sheet, setSheet] = useState<"period" | "edit" | "pain" | null>(null);
   const openPeriod = useMemo(() => periodHistory?.find((item) => !item.endDate && item._id), [periodHistory]);
   const periodWritesReady = dateContextReady && periodHistory !== undefined && capabilities !== undefined;
   const disabledPeriod = !periodWritesReady || busy;
@@ -131,7 +140,7 @@ export function LoggingScreen() {
 
   const run = async (work: () => Promise<unknown>, success: string) => {
     setError(""); setSaved(""); setBusy(true);
-    try { await work(); setSaved(success); }
+    try { await work(); setSaved(success); setSheet(null); }
     catch (failure) { setError(loggingErrorMessage(failure)); }
     finally { setBusy(false); }
   };
@@ -224,114 +233,163 @@ export function LoggingScreen() {
     }
   };
 
-  return <BloomScreen palette={palette} eyebrow={role === "partner" ? "SHARED WITH YOU · VIEW AND ASSIST" : "YOUR PRIVATE RECORD"} title="Cycle">
-    {today && periodHistory !== undefined ? <CycleOverview today={today} periods={periodHistory} palette={palette} cycleLength={cycleSettings?.cycleLength} periodLength={cycleSettings?.periodLength} estimatesAllowed={estimatesAllowed} /> : null}
-    {!online ? <BloomNotice palette={palette} alert>Offline. Nothing can be saved until your connection returns.</BloomNotice> : null}
-    {online && account === undefined ? <BloomNotice palette={palette}>Loading account timezone…</BloomNotice> : null}
-    {online && account !== undefined && !isValidTimeZone(timeZone) ? <BloomNotice palette={palette} alert>Account timezone is unavailable. Update it in Settings before logging.</BloomNotice> : null}
-    <BloomPanel palette={palette} variant="warm" accessibilityLabel="Period entry">
-    <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>{openPeriod ? "Confirm period end" : "Period start"}</Text>
-    <Text style={{ color: palette.muted }}>{openPeriod ? "Choose when your period ended." : "Add the first day of bleeding. Leave the end date blank if it has not ended."}</Text>
-    {role === "partner" ? <Text style={{ color: palette.muted }}>Select the date in the primary user’s calendar.</Text> : null}
-    <Text accessibilityRole="text" style={[bloomType.label, { color: palette.muted }]}>{openPeriod ? "END DATE" : "START DATE"}</Text>
-    <DateField label={openPeriod ? "Period end date" : "Period start date"} value={selectedStartDate} onChange={setStartDate} palette={palette} disabled={disabledPeriod} maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={openPeriod?.startDate} />
-    {role === "primary" && today && timeZone ? <View style={styles.row}><Action label="Today" disabled={disabledPeriod} onPress={() => setStartDate(today)} /><Action label="Yesterday" disabled={disabledPeriod} onPress={() => setStartDate(dateDaysAgo(1, now, timeZone))} /></View> : null}
-    {!openPeriod ? <><Text style={{ color: palette.foreground }}>End date (optional)</Text><DateField label="Optional period end date" value={endDate} onChange={setEndDate} palette={palette} disabled={disabledPeriod} placeholder="Leave blank to keep it open" maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={selectedStartDate || undefined} clearable /></> : null}
-    {factsEnabled ? <><View style={styles.row}><Action label="Exact date" disabled={disabledPeriod} selected={certainty === "exact"} onPress={() => setCertainty("exact")} /><Action label="Approximate date" disabled={disabledPeriod} selected={certainty === "approximate"} onPress={() => setCertainty("approximate")} /></View>
-    <Text accessibilityLabel={`Selected certainty: ${certainty}`} style={{ color: palette.muted }}>Selected: {certainty}</Text></> : <Text style={{ color: palette.muted }}>{capabilities === undefined ? "Checking date options…" : "Dates are saved without certainty labels for this account. You can review them in history."}</Text>}
-    <Action label={openPeriod ? "Confirm end" : "Save period"} disabled={disabledPeriod || !selectedStartDate.trim()} onPress={savePeriod} />
-    </BloomPanel>
+  const sortedPeriods = useMemo(() => [...(periodHistory ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)), [periodHistory]);
+  const ring = ringFromDashboard(dashboard);
+  const anchor = ring && today ? { start: addDays(today, -(ring.day - 1)), length: ring.length } : null;
+  const checkInDates = useMemo(() => new Set((painHistory ?? []).map((entry) => entry.date)), [painHistory]);
+  const editingPeriod = editing ? periodHistory?.find((item) => item._id === editing) ?? null : null;
+  const openEdit = (period: NonNullable<typeof periodHistory>[number]) => {
+    if (!period._id || period.authorityVersion === undefined) return;
+    setError(""); setSaved("");
+    setEditing(period._id);
+    setEditAuthorityVersion(period.authorityVersion);
+    setEditStartDate(period.startDate);
+    setEditEndDate(period.endDate ?? "");
+    setPromoteStartCertainty(false);
+    setPromoteEndCertainty(false);
+    setEditEndCertainty(period.endCertainty === "exact" ? "exact" : "approximate");
+    setDeleteConfirming(null);
+    setSheet("edit");
+  };
+  const closeSheet = () => { setSheet(null); setEditing(null); setDeleteConfirming(null); };
+  const partnerView = role === "partner";
 
-    {role === "primary" ? <>
-      <BloomPanel palette={palette} variant="sage" accessibilityLabel="Private pain log">
-      <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>Pain log</Text>
-      <Text style={{ color: palette.muted }}>Rate your pain from 0 (none) to 10 (worst).</Text>
-      <Text style={{ color: palette.foreground }}>Date</Text>
-      <DateField label="Pain log date" value={selectedPainDate} onChange={setPainDate} palette={palette} disabled={!dateContextReady || busy} maximumDate={today ?? undefined} />
-      {selectedPain === undefined && dateContextReady ? <Text style={{ color: palette.muted }}>Loading pain entry…</Text> : null}
-      <Text style={{ color: palette.foreground }}>Pain score</Text>
-      <TextInput accessibilityLabel="Pain score from 0 to 10" keyboardType="number-pad" value={painScore} editable={!disabledPain} onChangeText={setPainScore} style={[styles.input, { color: palette.foreground, backgroundColor: palette.surface, borderColor: palette.controlBorder }]} />
-      <View style={styles.row}>
-        <Action label="Less pain" disabled={disabledPain || !/^\d+$/.test(painScore) || Number(painScore) <= 0 || Number(painScore) > 10} onPress={() => setPainScore(String(Number(painScore) - 1))} />
-        <Action label="More pain" disabled={disabledPain || !/^\d+$/.test(painScore) || Number(painScore) >= 10} onPress={() => setPainScore(String(Number(painScore) + 1))} />
-      </View>
-      <Text style={{ color: palette.muted }}>Pain tags</Text>
-      <View style={styles.row}>{(["cramps", "headache", "back", "fatigue", "other"] as const).map((tag) => <Pressable key={tag} accessibilityRole="button" accessibilityLabel={`${painTags.includes(tag) ? "Remove" : "Add"} ${tag} pain tag`} accessibilityState={{ selected: painTags.includes(tag), disabled: disabledPain }} disabled={disabledPain} onPress={() => togglePainTag(tag)} style={[styles.button, { minHeight: 48, backgroundColor: painTags.includes(tag) ? palette.accent : palette.surface, borderColor: palette.outline, borderWidth: 1 }]}><Text allowFontScaling style={[styles.buttonText, { color: painTags.includes(tag) ? palette.onAccent : palette.foreground }]}>{painTagLabels[tag]}</Text></Pressable>)}</View>
-      <Text style={{ color: palette.foreground }}>Private note (optional)</Text>
-      <TextInput accessibilityLabel="Private pain note, optional" maxLength={140} value={note} editable={!disabledPain} onChangeText={setNote} placeholder="Up to 140 characters" placeholderTextColor={palette.muted} style={[styles.input, { color: palette.foreground, backgroundColor: palette.surface, borderColor: palette.controlBorder }]} />
-      <Action label="Save pain log" disabled={disabledPain || !selectedPainDate.trim()} onPress={savePainEntry} />
-      </BloomPanel>
-    </> : null}
-
-    {error ? <BloomNotice palette={palette} alert>{error}</BloomNotice> : null}
-    {saved ? <BloomNotice palette={palette} tone="sage" alert>{saved}</BloomNotice> : null}
-
-    <BloomPanel palette={palette} variant="quiet" accessibilityLabel={role === "partner" ? "Shared history" : "Cycle history"}>
-    <View style={styles.row}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>{role === "partner" ? "Shared history" : "Cycle history"}</Text>
-      <Action label="Export CSV" disabled={!today || periodHistory === undefined || timelineHistory === undefined || exporting} onPress={exportHistory} />
+  return <BloomScreen palette={palette}>
+    <View style={styles.heading}>
+      <Eyebrow palette={palette}>{partnerView ? "Shared with you · view and assist" : "Your private record"}</Eyebrow>
+      <Title palette={palette} text="Cycle" />
     </View>
-    {role === "primary" && capabilities?.cycleFactsV1 === false ? <Text style={{ color: palette.muted }}>Deletion is unavailable for this account. You can still correct period dates.</Text> : null}
-    {timelineHistory === undefined ? <BloomNotice palette={palette}>Loading history…</BloomNotice> : null}
-    {timelineHistory?.length === 0 ? <BloomNotice palette={palette}>No shared history recorded in this range.</BloomNotice> : null}
-    {timelineHistory?.length ? <Text style={[bloomType.caption, { color: palette.muted }]}>Recent entries · last 90 days</Text> : null}
-    {timelineHistory?.map((entry, index) => <View key={`${entry.type}-${entry.date}-${entry.period?.id ?? index}`} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.outline }]}>
-      <Text style={{ color: palette.foreground }}>{entry.date}{entry.isOngoing ? " · ongoing" : ""}</Text>
-      <Text style={{ color: palette.muted }}>{entry.phase}{entry.status ? ` · ${entry.status.replaceAll("_", " ")}` : ""}{entry.period ? entry.isOngoing ? " · current period" : " · past period" : ""}</Text>
-      {entry.period ? <>
-        <Text style={{ color: palette.muted }}>{entry.period.startDate}{entry.period.endDate ? ` – ${entry.period.endDate}` : " – open"}</Text>
-        <Text style={{ color: palette.muted }}>{certaintyLabel(entry.period.certainty)} · {entry.period.source === "system" ? "auto-ended by CB Connect" : entry.period.source === "partner_assist" ? entry.period.updatedByViewer && !entry.period.createdByViewer ? `added by ${entry.period.createdByName} · corrected by you` : role === "partner" && entry.period.createdByViewer ? "added by you for your partner" : `added by ${entry.period.createdByName}` : role === "partner" ? `logged by ${entry.period.createdByName}` : "logged by you"}{entry.period.confirmationStatus === "unreviewed" ? " · needs review" : " · accepted"}</Text>
+    {!online ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.muted }]}>Offline. Nothing can be saved until your connection returns.</Text> : null}
+    {online && account !== undefined && !isValidTimeZone(timeZone) ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>Your account timezone is missing. Set it in You before logging.</Text> : null}
+    {today && periodHistory !== undefined ? <CycleOverview today={today} periods={periodHistory} palette={palette} cycleLength={cycleSettings?.cycleLength} periodLength={cycleSettings?.periodLength} estimatesAllowed={estimatesAllowed} checkInDates={checkInDates} anchor={anchor} /> : null}
+
+    <View style={styles.actions}>
+      <PillButton palette={palette} kind={openPeriod ? "solid" : "ghost"} label={openPeriod ? "End current period" : partnerView ? "Log a period for them" : "Add a period"}
+        accessibilityLabel={openPeriod ? "Confirm period end" : "Add a period"} disabled={!periodWritesReady}
+        onPress={() => { setError(""); setSaved(""); setStartDate(null); setEndDate(""); setSheet("period"); }} />
+    </View>
+    {saved ? <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: palette.online }]}>{saved}</Text> : null}
+    {error && !sheet ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
+
+    <GroupLabel palette={palette}>{partnerView ? "Shared history" : "Periods"}</GroupLabel>
+    <Card palette={palette} padded={false} style={styles.listCard}>
+      {periodHistory === undefined ? <Text style={[styles.empty, { color: palette.muted }]}>Loading history…</Text> : null}
+      {periodHistory?.length === 0 ? <Text style={[styles.empty, { color: palette.muted }]}>No periods logged yet.</Text> : null}
+      {sortedPeriods.slice(0, 12).map((period, index, list) => {
+        const range = period.endDate ? formatRange(period.startDate, period.endDate) : `${formatShortDate(period.startDate)} · ongoing`;
+        const days = period.endDate ? daysBetween(period.endDate, period.startDate) + 1 : null;
+        const tag = certaintyLabel(period.startCertainty);
+        const editable = Boolean(period.canCorrect && period._id && period.authorityVersion !== undefined);
+        return <ListRow key={period._id ?? period.startDate} palette={palette} icon="water-outline" iconColor={palette.phase.menstruation}
+          label={range} sub={[days ? `${days} day${days === 1 ? "" : "s"}` : null, tag].filter(Boolean).join(" · ") || null}
+          meta={editable ? "Edit" : null} onPress={editable ? () => openEdit(period) : undefined}
+          accessibilityLabel={editable ? `Correct period ${range}` : range} last={index === list.length - 1} />;
+      })}
+    </Card>
+
+    <GroupLabel palette={palette}>More</GroupLabel>
+    <Card palette={palette} padded={false} style={styles.listCard}>
+      {role === "primary" ? <ListRow palette={palette} icon="pulse-outline" label="Log a past check-in" sub="Pain, tags and a private note" onPress={() => { setError(""); setSaved(""); setSheet("pain"); }} /> : null}
+      <ListRow palette={palette} icon="share-outline" label={exporting ? "Preparing…" : "Export history (CSV)"} accessibilityLabel="Export CSV"
+        onPress={!today || periodHistory === undefined || timelineHistory === undefined || exporting ? undefined : () => void exportHistory()} last />
+    </Card>
+
+    <BloomSheet visible={sheet === "period"} onClose={closeSheet} palette={palette} title={openPeriod ? "When did it end?" : partnerView ? "Log their period" : "When did it start?"}>
+      <Text style={[styles.sub, { color: palette.muted }]}>{openPeriod ? `Started ${formatShortDate(openPeriod.startDate)}. Pick the last day.` : partnerView ? "Pick the first day in their calendar." : "Pick the first day. If it is already over, add the last day too."}</Text>
+      {role === "primary" && today && timeZone ? <View style={styles.quick}>
+        <Chip palette={palette} label="Today" selected={selectedStartDate === today} disabled={disabledPeriod} onPress={() => setStartDate(today)} />
+        <Chip palette={palette} label="Yesterday" selected={selectedStartDate === dateDaysAgo(1, now, timeZone)} disabled={disabledPeriod} onPress={() => setStartDate(dateDaysAgo(1, now, timeZone))} />
+      </View> : null}
+      <FieldLabel palette={palette}>{openPeriod ? "End date" : "Start date"}</FieldLabel>
+      <DateField label={openPeriod ? "Period end date" : "Period start date"} value={selectedStartDate} onChange={setStartDate} palette={palette} disabled={disabledPeriod} maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={openPeriod?.startDate} />
+      {!openPeriod ? <>
+        <FieldLabel palette={palette}>End date (optional)</FieldLabel>
+        <DateField label="Optional period end date" value={endDate} onChange={setEndDate} palette={palette} disabled={disabledPeriod} placeholder="Leave blank if it hasn’t ended" maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={selectedStartDate || undefined} clearable />
       </> : null}
-      {entry.pain ? <>
-        <Text style={{ color: palette.foreground }}>Pain {entry.pain.score}/10 · {entry.pain.tags?.map((tag) => painTagLabels[tag] ?? tag).join(", ") || "No tags"}</Text>
-        {role === "primary" && entry.pain.note ? <Text style={{ color: palette.muted }}>{entry.pain.note}</Text> : null}
-      </> : null}
-      {entry.period?.canCorrect && entry.period.id && entry.period.authorityVersion !== undefined ? editing === entry.period.id ? <>
+      {factsEnabled ? <View style={styles.quick}>
+        <Chip palette={palette} label="Exact date" selected={certainty === "exact"} disabled={disabledPeriod} onPress={() => setCertainty("exact")} />
+        <Chip palette={palette} label="Approximate" accessibilityLabel="Approximate date" selected={certainty === "approximate"} disabled={disabledPeriod} onPress={() => setCertainty("approximate")} />
+      </View> : null}
+      {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
+      <PillButton palette={palette} label={busy ? "Saving…" : openPeriod ? "Confirm end" : "Save period"} disabled={disabledPeriod || !selectedStartDate.trim()} onPress={() => void savePeriod()} style={styles.go} grow={false} />
+    </BloomSheet>
+
+    <BloomSheet visible={sheet === "edit" && Boolean(editingPeriod)} onClose={closeSheet} palette={palette} title="Change these dates">
+      {editingPeriod ? <>
+        <Text style={[styles.sub, { color: palette.muted }]}>{editingPeriod.endDate ? formatRange(editingPeriod.startDate, editingPeriod.endDate) : `Started ${formatShortDate(editingPeriod.startDate)}`}</Text>
+        <FieldLabel palette={palette}>Start date</FieldLabel>
         <DateField label="Corrected period start date" value={editStartDate} onChange={setEditStartDate} palette={palette} disabled={disabledPeriod} maximumDate={role === "primary" ? today ?? undefined : undefined} />
-        <DateField label="Corrected period end date" value={editEndDate} onChange={setEditEndDate} palette={palette} disabled={disabledPeriod} placeholder="End date (blank means open)" maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={editStartDate || undefined} clearable />
-        <Action label="Save correction" disabled={disabledPeriod || !editStartDate.trim()} onPress={() => {
-          const period = periodHistory?.find((item) => item._id === entry.period?.id);
-          if (period) return correct(period);
-        }} />
-        <Action label="Cancel correction" disabled={busy} onPress={() => setEditing(null)} />
-        {factsEnabled && entry.period.startCertainty !== "exact" ? <Confirmation
-          label="Confirm this start date is exact"
-          checked={promoteStartCertainty}
-          hint="Leave unchecked to preserve the existing uncertainty."
-          disabled={disabledPeriod}
-          palette={palette}
-          onPress={() => setPromoteStartCertainty((checked) => !checked)}
-        /> : null}
-        {factsEnabled && editEndDate && entry.period.endCertainty !== "exact" ? <Confirmation
-          label="Confirm this end date is exact"
-          checked={promoteEndCertainty}
-          hint="Leave unchecked to save this end as approximate."
-          disabled={disabledPeriod}
-          palette={palette}
-          onPress={() => setPromoteEndCertainty((checked) => !checked)}
-        /> : null}
-      </> : <>
-        <Action label="Correct period" disabled={disabledPeriod} onPress={() => {
-          setEditing(entry.period!.id!);
-          setEditAuthorityVersion(entry.period!.authorityVersion!);
-          setEditStartDate(entry.period!.startDate);
-          setEditEndDate(entry.period!.endDate ?? "");
-          setPromoteStartCertainty(false);
-          setPromoteEndCertainty(false);
-          setEditEndCertainty(entry.period!.endCertainty === "exact" ? "exact" : "approximate");
-        }} />
-        {role === "primary" ? deleteConfirming === entry.period.id ? <>
-          <Text style={{ color: palette.noticeForeground }} accessibilityRole="alert">Delete this period entry? This changes cycle history.</Text>
-          <Action label="Confirm delete period" disabled={disabledPeriod || !factsEnabled} onPress={() => {
-            const period = periodHistory?.find((item) => item._id === entry.period?.id);
-            if (period) return removePeriod(period);
-          }} />
-          <Action label="Cancel delete period" disabled={busy} onPress={() => setDeleteConfirming(null)} />
-        </> : <Action label="Delete period" disabled={disabledPeriod || !factsEnabled} onPress={() => setDeleteConfirming(entry.period!.id!)} /> : null}
+        <FieldLabel palette={palette}>End date</FieldLabel>
+        <DateField label="Corrected period end date" value={editEndDate} onChange={setEditEndDate} palette={palette} disabled={disabledPeriod} placeholder="Blank means it’s still going" maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={editStartDate || undefined} clearable />
+        {factsEnabled && editingPeriod.startCertainty !== "exact" ? <Confirmation label="Confirm this start date is exact" checked={promoteStartCertainty} hint="Leave unchecked to keep it approximate." disabled={disabledPeriod} palette={palette} onPress={() => setPromoteStartCertainty((checked) => !checked)} /> : null}
+        {factsEnabled && editEndDate && editingPeriod.endCertainty !== "exact" ? <Confirmation label="Confirm this end date is exact" checked={promoteEndCertainty} hint="Leave unchecked to save it as approximate." disabled={disabledPeriod} palette={palette} onPress={() => setPromoteEndCertainty((checked) => !checked)} /> : null}
+        {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
+        <PillButton palette={palette} label={busy ? "Saving…" : "Save correction"} disabled={disabledPeriod || !editStartDate.trim()} onPress={() => void correct(editingPeriod)} style={styles.go} grow={false} />
+        {role === "primary" && factsEnabled ? deleteConfirming === editingPeriod._id ? <View style={styles.deleteBox}>
+          <Text accessibilityRole="alert" style={[styles.hint, { color: palette.accentInk }]}>Delete this period? This changes your cycle history.</Text>
+          <View style={styles.quick}>
+            <PillButton palette={palette} label="Delete" accessibilityLabel="Confirm delete period" disabled={disabledPeriod} onPress={() => void removePeriod(editingPeriod)} />
+            <PillButton palette={palette} kind="ghost" label="Keep it" accessibilityLabel="Cancel delete period" disabled={busy} onPress={() => setDeleteConfirming(null)} />
+          </View>
+        </View> : <Pressable accessibilityRole="button" accessibilityLabel="Delete period" disabled={disabledPeriod} onPress={() => setDeleteConfirming(editingPeriod._id!)} style={styles.deleteLink}>
+          <Text style={[styles.deleteText, { color: palette.accent }]}>Delete this period</Text>
+        </Pressable> : null}
       </> : null}
-    </View>)}
-    </BloomPanel>
+    </BloomSheet>
+
+    {role === "primary" ? <BloomSheet visible={sheet === "pain"} onClose={closeSheet} palette={palette} title="A past check-in">
+      <FieldLabel palette={palette}>Day</FieldLabel>
+      <DateField label="Pain log date" value={selectedPainDate} onChange={setPainDate} palette={palette} disabled={!dateContextReady || busy} maximumDate={today ?? undefined} />
+      <View style={styles.feelGrid}>
+        {FEELINGS.map((feeling) => {
+          const on = feelingForScore(Number(painScore)) === feeling.label;
+          return <Pressable key={feeling.label} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: disabledPain }} accessibilityLabel={`Felt ${feeling.label.toLowerCase()}`} disabled={disabledPain}
+            onPress={() => setPainScore(String(feeling.score))}
+            style={[styles.feel, { borderColor: on ? palette.foreground : palette.rule, borderWidth: on ? 1.5 : 1, backgroundColor: on ? palette.surface : "transparent" }]}>
+            <Text style={[styles.feelText, { color: palette.foreground }]}>{feeling.label}</Text>
+          </Pressable>;
+        })}
+      </View>
+      <View style={styles.scoreRow}>
+        <Text style={[styles.hint, { color: palette.muted }]}>Pain score</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Less pain" disabled={disabledPain || Number(painScore) <= 0} onPress={() => setPainScore(String(Math.max(0, Number(painScore) - 1)))} style={[styles.step, { borderColor: palette.rule }]}><Ionicons name="remove" size={18} color={palette.foreground} /></Pressable>
+        <Text accessibilityLabel={`Pain score ${painScore} out of 10`} style={[styles.score, { color: palette.foreground }]}>{painScore}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="More pain" disabled={disabledPain || Number(painScore) >= 10} onPress={() => setPainScore(String(Math.min(10, Number(painScore) + 1)))} style={[styles.step, { borderColor: palette.rule }]}><Ionicons name="add" size={18} color={palette.foreground} /></Pressable>
+      </View>
+      <View style={styles.quick}>
+        {(["cramps", "headache", "back", "fatigue", "other"] as const).map((tag) => <Chip key={tag} palette={palette} label={painTagLabels[tag]!} selected={painTags.includes(tag)} disabled={disabledPain}
+          accessibilityLabel={`${painTags.includes(tag) ? "Remove" : "Add"} ${tag} pain tag`} onPress={() => togglePainTag(tag)} />)}
+      </View>
+      <TextInput accessibilityLabel="Private pain note, optional" maxLength={140} value={note} editable={!disabledPain} onChangeText={setNote} placeholder="Private note (optional)" placeholderTextColor={palette.faint}
+        style={[styles.input, { color: palette.foreground, backgroundColor: palette.card, borderColor: palette.rule }]} />
+      {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
+      <PillButton palette={palette} label={busy ? "Saving…" : "Save check-in"} accessibilityLabel="Save pain log" disabled={disabledPain || !selectedPainDate.trim()} onPress={() => void savePainEntry()} style={styles.go} grow={false} />
+    </BloomSheet> : null}
   </BloomScreen>;
 }
 
-const styles = StyleSheet.create({ heading: { ...bloomType.section, marginTop: 4 }, input: { ...bloomType.body, minHeight: 52, borderWidth: 1, borderRadius: 16, padding: 12 }, row: { flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "center" }, button: { minHeight: 48, paddingHorizontal: 14, justifyContent: "center", backgroundColor: "transparent", borderColor: "#9CA3AF", borderWidth: 1, borderRadius: 16 }, confirmation: { minHeight: 48, padding: 12, justifyContent: "center", gap: 4, borderRadius: 16, borderWidth: 1, borderColor: "#9CA3AF" }, buttonText: { ...bloomType.button, flexShrink: 1 }, disabled: { opacity: 0.45 }, card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 } });
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  heading: { gap: 3, marginTop: 6 },
+  notice: { fontFamily: bloomFonts.medium, fontSize: 13.5, lineHeight: 19 },
+  actions: { flexDirection: "row", gap: 8 },
+  listCard: { paddingHorizontal: 14, paddingVertical: 2 },
+  empty: { fontFamily: bloomFonts.regular, fontSize: 14, lineHeight: 20, paddingVertical: 14 },
+  sub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: -4 },
+  quick: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
+  fieldLabel: { marginTop: 4 },
+  go: { marginTop: 6, minHeight: 50, borderRadius: 25 },
+  confirm: { flexDirection: "row", gap: 10, alignItems: "center", padding: 12, borderRadius: 16, borderWidth: 1 },
+  confirmLabel: { fontFamily: bloomFonts.medium, fontSize: 14.5, lineHeight: 19 },
+  hint: { fontFamily: bloomFonts.regular, fontSize: 13, lineHeight: 18 },
+  deleteBox: { gap: 8, marginTop: 4 },
+  deleteLink: { alignSelf: "center", paddingVertical: 10 },
+  deleteText: { fontFamily: bloomFonts.semibold, fontSize: 14, lineHeight: 19 },
+  feelGrid: { flexDirection: "row", gap: 7 },
+  feel: { flex: 1, minHeight: 52, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  feelText: { fontFamily: bloomFonts.semibold, fontSize: 13.5, lineHeight: 18 },
+  scoreRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  step: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  score: { fontFamily: bloomFonts.display, fontSize: 24, lineHeight: 28, minWidth: 26, textAlign: "center" },
+  input: { fontFamily: bloomFonts.regular, fontSize: 15, minHeight: 50, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14 },
+});

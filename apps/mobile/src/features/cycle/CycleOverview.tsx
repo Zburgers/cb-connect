@@ -24,8 +24,12 @@ function tint(hex: string, alpha: number): string {
  * day carries a soft wash of its phase, and days ahead are lighter because
  * they are estimates. Below it: cycle length, period length, cycles logged.
  */
-export function CycleOverview({ today, periods, palette, cycleLength: configuredCycle, periodLength: configuredPeriod, estimatesAllowed }: {
+export function CycleOverview({ today, periods, palette, cycleLength: configuredCycle, periodLength: configuredPeriod, estimatesAllowed, checkInDates, anchor }: {
+  /** The server's current cycle (from Today's ring); its start and length drive the estimates. */
+  anchor?: { start: string; length: number } | null;
   today: string;
+  /** Days with a check-in get a small dot, as in the prototype. */
+  checkInDates?: ReadonlySet<string>;
   /** Server-authorized: false when predictions are paused, late/uncertain or lack data. */
   estimatesAllowed: boolean;
   periods: readonly HistoryPeriod[];
@@ -36,9 +40,9 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
   const todayDate = new Date(toUtcDay(today));
   const [cursor, setCursor] = useState({ year: todayDate.getUTCFullYear(), month: todayDate.getUTCMonth() });
   const stats = getCycleStats(periods);
-  const cycleLength = stats.cycleLength ?? configuredCycle ?? 28;
+  const cycleLength = anchor?.length ?? stats.cycleLength ?? configuredCycle ?? 28;
   const periodLength = stats.periodLength ?? configuredPeriod ?? 5;
-  const { leading, cells } = buildCalendarMonth({ ...cursor, today, periods, cycleLength, periodLength, estimatesAllowed });
+  const { leading, cells } = buildCalendarMonth({ ...cursor, today, periods, cycleLength, periodLength, estimatesAllowed, anchorStart: anchor?.start ?? null });
   const canGoForward = cursor.year * 12 + cursor.month < todayDate.getUTCFullYear() * 12 + todayDate.getUTCMonth() + 2;
   const shift = (delta: number) => setCursor(({ year, month }) => {
     const index = year * 12 + month + delta;
@@ -46,11 +50,11 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
   });
 
   return <View style={styles.stack}>
-    <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+    <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.rule }]}>
       <View style={styles.monthRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shift(-1)} style={[styles.nav, { backgroundColor: palette.background }]}><Ionicons name="chevron-back" size={18} color={palette.foreground} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shift(-1)} style={[styles.nav, { backgroundColor: palette.paper2 }]}><Ionicons name="chevron-back" size={18} color={palette.foreground} /></Pressable>
         <Text accessibilityRole="header" style={[styles.month, { color: palette.foreground }]}>{monthTitle(cursor.year, cursor.month)}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={!canGoForward} onPress={() => shift(1)} style={[styles.nav, { backgroundColor: palette.background, opacity: canGoForward ? 1 : 0.35 }]}><Ionicons name="chevron-forward" size={18} color={palette.foreground} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={!canGoForward} onPress={() => shift(1)} style={[styles.nav, { backgroundColor: palette.paper2, opacity: canGoForward ? 1 : 0.35 }]}><Ionicons name="chevron-forward" size={18} color={palette.foreground} /></Pressable>
       </View>
       <View style={styles.grid}>
         {WEEK.map((day, index) => <Text key={`w${index}`} style={[styles.weekday, { color: palette.faint }]}>{day}</Text>)}
@@ -67,6 +71,7 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
             <View style={[styles.dayBubble, cell.today ? { borderWidth: 2, borderColor: exact ? "#FFFFFF" : palette.foreground } : null]}>
               <Text allowFontScaling={false} style={[styles.dayText, { color: textColor, fontFamily: cell.today || exact ? bloomFonts.semibold : bloomFonts.regular }]}>{cell.day}</Text>
             </View>
+            {checkInDates?.has(cell.date) && !exact ? <View style={[styles.checkIn, { backgroundColor: palette.phase.luteal }]} /> : null}
           </View>;
         })}
       </View>
@@ -74,7 +79,7 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
         {(estimatesAllowed ? LEGEND : LEGEND.slice(0, 1)).map((item) => <View key={item.phase} style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.phase[item.phase] }]} /><Text style={[styles.legendText, { color: palette.muted }]}>{item.label}</Text></View>)}
         {cells.some((cell) => cell.logged && cell.certainty !== "exact") ? <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: tint(palette.phase.menstruation, 0.5) }]} /><Text style={[styles.legendText, { color: palette.muted }]}>Recorded, not exact</Text></View> : null}
       </View>
-      <Text style={[styles.footnote, { color: palette.faint }]}>{estimatesAllowed ? "Phases are calendar estimates and do not confirm ovulation. Lighter days ahead are further out." : "Estimates are off or unavailable, so only logged days are shown."}</Text>
+      <Text style={[styles.footnote, { color: palette.faint }]}>{estimatesAllowed ? `Lighter days ahead are estimates${checkInDates?.size ? " · dots are check-ins" : ""}. Phases don’t confirm ovulation.` : "Estimates are off or unavailable, so only logged days are shown."}</Text>
     </View>
     <View style={styles.stats}>
       <Stat palette={palette} value={stats.cycleLength ?? configuredCycle ?? null} label="day cycle" />
@@ -85,7 +90,7 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
 }
 
 function Stat({ palette, value, label }: { palette: MobilePalette; value: number | null; label: string }) {
-  return <View accessible accessibilityLabel={`${value ?? "Not enough data"} ${label}`} style={[styles.stat, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+  return <View accessible accessibilityLabel={`${value ?? "Not enough data"} ${label}`} style={[styles.stat, { backgroundColor: palette.card, borderColor: palette.rule }]}>
     <Text allowFontScaling={false} style={[styles.statValue, { color: palette.foreground }]}>{value ?? "—"}</Text>
     <Text style={[bloomType.caption, { color: palette.faint, fontSize: 12, lineHeight: 16 }]}>{label}</Text>
   </View>;
@@ -94,7 +99,8 @@ function Stat({ palette, value, label }: { palette: MobilePalette; value: number
 const CELL = `${100 / 7}%` as const;
 const styles = StyleSheet.create({
   stack: { gap: 12 },
-  card: { borderWidth: 1, borderRadius: 26, paddingHorizontal: 10, paddingVertical: 14 },
+  card: { borderWidth: 1, borderRadius: 22, paddingHorizontal: 10, paddingVertical: 14 },
+  checkIn: { position: "absolute", bottom: 1, width: 4, height: 4, borderRadius: 2 },
   monthRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, marginBottom: 8 },
   month: { fontFamily: bloomFonts.display, fontSize: 22, lineHeight: 28 },
   nav: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
@@ -111,6 +117,6 @@ const styles = StyleSheet.create({
   legendText: { fontSize: 12, lineHeight: 16 },
   footnote: { textAlign: "center", fontSize: 11.5, lineHeight: 16, marginTop: 6 },
   stats: { flexDirection: "row", gap: 8 },
-  stat: { flex: 1, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 10 },
+  stat: { flex: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10 },
   statValue: { fontFamily: bloomFonts.display, fontSize: 26, lineHeight: 30 },
 });

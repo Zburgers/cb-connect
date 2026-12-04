@@ -246,6 +246,8 @@ export declare const api: {
       readonly getMe: FunctionReference<"query", "public", Record<string, never>, {
         _id: string;
         role?: "primary" | "partner";
+        name?: string;
+        imageUrl?: string;
         preferredName?: string;
         gender?: "male" | "female" | "other" | "prefer_not_to_say";
         partnerType?: "boyfriend" | "girlfriend" | "spouse" | "partner" | "other";

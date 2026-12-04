@@ -13,6 +13,8 @@ export function getBloomDockGeometry(width: number, fontScale: number, count: nu
 export const DOCK_HEIGHT = 60;
 export const DOCK_PADDING = 5;
 export const DOCK_GAP = 10;
+/** Space a screen leaves under its content for the floating dock (dock, margin, home indicator). */
+export const DOCK_CLEARANCE = 132;
 
 export function getSplitDockGeometry(width: number, count: number, hasAction: boolean) {
   const available = Math.max(0, Math.min(440, width - 28));

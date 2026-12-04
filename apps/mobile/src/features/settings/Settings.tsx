@@ -3,14 +3,19 @@ import { useAuth } from "@clerk/expo";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { ActivityIndicator, Pressable, StyleSheet, Switch, TextInput, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useColorScheme, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useRouter } from "expo-router";
 import { BloomText as Text } from "../../components/BloomText";
-import { BloomNotice, BloomPanel } from "../../components/BloomPanel";
 import { BloomScreen } from "../../components/BloomScreen";
-import { bloomType } from "../../theme/typography";
+import { BloomSheet } from "../../components/BloomSheet";
+import { bloomFonts } from "../../theme/typography";
+import { Card, Chip, Eyebrow, GroupLabel, ListRow, PillButton, Title, Toggle } from "../../ui/bloom";
+import { Avatar } from "../home/TodayHeader";
+import { formatShortDate } from "../cycle/cycleVisualModel";
 import type { NotificationPurpose } from "@cb-connect/contracts";
 import { api } from "../../convex/api";
-import { mobileColors } from "../../theme/tokens";
+import { mobileColors, type MobilePalette } from "../../theme/tokens";
 import { useThemePreference } from "../../theme/ThemePreferenceProvider";
 import { themeModes } from "../../theme/themePreference";
 import { getNotificationPurposeLabel, getVisibleNotificationPurposes } from "../notifications/presentation";
@@ -62,10 +67,10 @@ export function Settings() {
   const profile = useQuery(api.queries.users.getMe, {});
 
   if (profile === undefined) {
-    return <View style={[styles.loading, { backgroundColor: palette.background }]}><ActivityIndicator accessibilityLabel="Loading settings" /></View>;
+    return <View style={styles.loading}><ActivityIndicator accessibilityLabel="Loading settings" /></View>;
   }
   if (!profile) {
-    return <View accessibilityRole="alert" style={[styles.loading, { backgroundColor: palette.background }]}><Text style={{ color: palette.foreground }}>Settings are unavailable for this account.</Text></View>;
+    return <View accessibilityRole="alert" style={styles.loading}><Text style={{ color: palette.foreground }}>Settings are unavailable for this account.</Text></View>;
   }
 
   return <ProfileSettings key={profile._id} profile={profile} />;
@@ -78,6 +83,8 @@ function ProfileSettings({
     _id: string;
     role?: "primary" | "partner";
     preferredName?: string;
+    name?: string;
+    imageUrl?: string;
     gender?: Gender;
     partnerType?: PartnerType;
     timeZone?: string;
@@ -87,7 +94,9 @@ function ProfileSettings({
   const { mode: themeMode, ready: themeReady, setMode: setThemeMode } = useThemePreference();
   const { signOut } = useAuth();
   const isPrimary = profile?.role === "primary";
-  const couple = useQuery(api.queries.couples.getCoupleStatus, isPrimary ? {} : "skip");
+  const couple = useQuery(api.queries.couples.getCoupleStatus, {});
+  const router = useRouter();
+  const [sheet, setSheet] = useState<"cycle" | "sharing" | "context" | "profile" | null>(null);
   const preferences = useQuery(api.queries.notifications.getMyPreferences, {});
   const cycleSettings = useQuery(api.queries.history.getCycleSettings, isPrimary ? {} : "skip");
   const segmentOptions = useQuery(api.queries.history.getPredictionSegmentOptions, isPrimary ? {} : "skip");
@@ -281,8 +290,8 @@ function ProfileSettings({
     setMessage(null);
   };
 
-  if (preferences === undefined || (isPrimary && couple === undefined)) {
-    return <View style={[styles.loading, { backgroundColor: palette.background }]}><ActivityIndicator accessibilityLabel="Loading settings" /></View>;
+  if (preferences === undefined || couple === undefined) {
+    return <View style={styles.loading}><ActivityIndicator accessibilityLabel="Loading settings" /></View>;
   }
 
   const visiblePurposes = getVisibleNotificationPurposes(profile.role === "primary" ? "primary" : "partner");
@@ -300,301 +309,171 @@ function ProfileSettings({
     setReminderPickerOpen(false);
   };
 
+  const partnerName = couple?.partner ? (couple.partner.nickname || couple.partner.displayName || couple.partner.name || null) : null;
+  const linked = Boolean(couple?.isLinked);
+  const cap = (value: string) => `${value[0]!.toUpperCase()}${value.slice(1)}`;
+  const closeSheet = () => setSheet(null);
+
   return (
-    <BloomScreen palette={palette} title="Settings" subtitle="Your account, preferences, and privacy controls." eyebrow="YOUR SPACE">
-      {error ? <BloomNotice palette={palette} alert>{error}</BloomNotice> : null}
-      {message ? <BloomNotice palette={palette} tone="sage">{message}</BloomNotice> : null}
-
-      <BloomPanel palette={palette} variant="warm">
-        <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Appearance</Text>
-        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Choose how CB Connect looks. System follows your device setting.</Text>
-        <View style={styles.themeChoices}>
-          {themeModes.map((choice) => (
-            <Pressable
-              key={choice}
-              accessibilityRole="radio"
-              accessibilityLabel={`${choice[0].toUpperCase()}${choice.slice(1)} appearance`}
-              accessibilityState={{ checked: themeMode === choice, disabled: !themeReady }}
-              disabled={!themeReady}
-              onPress={() => void setThemeMode(choice).catch(() => setError("Unable to save appearance preference. Try again."))}
-              style={({ pressed }) => [styles.themeChoice, { borderColor: themeMode === choice ? palette.accent : palette.outline, backgroundColor: themeMode === choice ? palette.highlight : palette.surface, opacity: !themeReady ? 0.5 : pressed ? 0.82 : 1 }]}
-            >
-              <Text allowFontScaling style={[bloomType.button, { color: palette.foreground, textAlign: "center" }]}>{choice[0].toUpperCase()}{choice.slice(1)}</Text>
-            </Pressable>
-          ))}
+    <BloomScreen palette={palette}>
+      <View style={styles.profile}>
+        <Avatar name={profile.preferredName || profile.name || null} who="me" size={54} ring={palette.background} imageUrl={profile.imageUrl ?? null} />
+        <View style={styles.flex}>
+          <Title palette={palette} text={profile.preferredName || profile.name || "You"} size={27} />
+          <Text style={[styles.profileSub, { color: palette.muted }]}>{isPrimary ? "Tracking" : "Supporting"}{linked ? ` · connected with ${partnerName ?? "your partner"}` : ""}</Text>
         </View>
-      </BloomPanel>
+      </View>
+      {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
+      {message ? <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: palette.online }]}>{message}</Text> : null}
 
-      <BloomPanel palette={palette} variant="quiet">
-        <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Profile</Text>
-        <TextInput
-          accessibilityLabel="Preferred name"
-          maxLength={40}
-          editable={!busy}
-          onChangeText={(value) => {
-            setNameDraft(value);
-            setProfileDraftDirty(true);
-            setProfileConflict(false);
-          }}
-          placeholder="Preferred name"
-          value={nameDraft}
-          style={[styles.input, bloomType.body, { color: palette.foreground, borderColor: palette.controlBorder, backgroundColor: palette.surface }]}
-        />
-        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Gender</Text>
-        <View style={styles.themeChoices}>
-          {genderOptions.map((option) => (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityLabel={`Gender: ${option.label}`}
-              accessibilityState={{ checked: genderDraft === option.value, disabled: busy }}
-              disabled={busy}
-              onPress={() => {
-                setGenderDraft(option.value);
-                setProfileDraftDirty(true);
-                setProfileConflict(false);
-              }}
-              style={({ pressed }) => [styles.themeChoice, { borderColor: genderDraft === option.value ? palette.accent : palette.outline, backgroundColor: genderDraft === option.value ? palette.highlight : palette.surface, opacity: busy ? 0.5 : pressed ? 0.82 : 1 }]}
-            >
-              <Text allowFontScaling style={[bloomType.button, { color: palette.foreground, textAlign: "center" }]}>{option.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Relationship term</Text>
-        <View style={styles.themeChoices}>
-          {partnerTypeOptions.map((option) => (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityLabel={`Relationship term: ${option.label}`}
-              accessibilityState={{ checked: partnerTypeDraft === option.value, disabled: busy }}
-              disabled={busy}
-              onPress={() => {
-                setPartnerTypeDraft(option.value);
-                setProfileDraftDirty(true);
-                setProfileConflict(false);
-              }}
-              style={({ pressed }) => [styles.themeChoice, { borderColor: partnerTypeDraft === option.value ? palette.accent : palette.outline, backgroundColor: partnerTypeDraft === option.value ? palette.highlight : palette.surface, opacity: busy ? 0.5 : pressed ? 0.82 : 1 }]}
-            >
-              <Text allowFontScaling style={[bloomType.button, { color: palette.foreground, textAlign: "center" }]}>{option.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {profileConflict ? (
-          <>
-            <Text allowFontScaling accessibilityRole="alert" style={{ color: palette.foreground }}>Profile preferences changed elsewhere. Reload before saving.</Text>
-            <ActionButton label="Reload profile preferences" disabled={busy} onPress={reloadProfilePreferences} palette={palette} />
-          </>
-        ) : null}
-        <ActionButton label="Save profile preferences" disabled={busy || profileConflict || !profileDraftDirty} onPress={() => void saveProfilePreferences()} palette={palette} />
-      </BloomPanel>
+      {isPrimary ? <>
+        <GroupLabel palette={palette}>Cycle</GroupLabel>
+        <Card palette={palette} padded={false} style={styles.group}>
+          <ListRow palette={palette} icon="calendar-outline" label="Cycle length" meta={cycleSettings ? `${cycleSettings.cycleLength} days` : "…"} onPress={cycleSettings ? () => setSheet("cycle") : undefined} />
+          <ListRow palette={palette} icon="water-outline" label="Period length" meta={cycleSettings ? `${cycleSettings.periodLength} days` : "…"} onPress={cycleSettings ? () => setSheet("cycle") : undefined} />
+          <ListRow palette={palette} icon="pulse-outline" label="Predictions" sub={cycleSettings?.predictionPaused ? "Paused · only you are affected" : "On"}
+            trailing={<Toggle palette={palette} accessibilityLabel="Pause predictions" value={!(cycleSettings?.predictionPaused ?? false)} disabled={busy || cycleSettings === undefined}
+              onValueChange={(on) => void run(() => updateCycleSettings({ predictionPaused: !on }))} />} />
+          <ListRow palette={palette} icon="git-branch-outline" label="Private context" sub="Start estimates fresh from a chosen period" onPress={() => setSheet("context")} last />
+        </Card>
+      </> : null}
 
-      <BloomPanel palette={palette} variant="quiet">
-        <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Time zone</Text>
-        <Text allowFontScaling style={{ color: palette.muted }}>Saved: {profile.timeZone ?? "Not set"}</Text>
-        <Text allowFontScaling style={{ color: palette.muted }}>This device: {zone ?? "Unavailable"}</Text>
-        <ActionButton
-          label="Use this device time zone"
-          disabled={busy || zone === null || zone === profile.timeZone}
-          onPress={() => zone && void run(() => updateTimeZone({ timeZone: zone }), "Time zone updated.")}
-          palette={palette}
-        />
-      </BloomPanel>
+      <GroupLabel palette={palette}>Together</GroupLabel>
+      <Card palette={palette} padded={false} style={styles.group}>
+        {isPrimary ? <ListRow palette={palette} icon="eye-outline" label={`What ${partnerName ?? "your partner"} sees`} meta={couple?.sharingSettings ? [couple.sharingSettings.phase ? "Phase" : null, couple.sharingSettings.pain ? "Pain" : null].filter(Boolean).join(", ") || "Nothing" : null}
+          onPress={couple?.sharingSettings ? () => setSheet("sharing") : undefined} /> : null}
+        <ListRow palette={palette} icon="link-outline" label="Connection" meta={linked ? partnerName ?? "Connected" : "Not connected"} onPress={() => router.push("/(app)/partner")} last />
+      </Card>
 
-      <BloomPanel palette={palette} variant="quiet">
-        <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>In-app notifications</Text>
-        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>These preferences control the in-app inbox. Push for relationship notices is set separately below.</Text>
-        {visiblePurposes.map((purpose: NotificationPurpose) => {
+      <GroupLabel palette={palette}>Notifications</GroupLabel>
+      <Card palette={palette} padded={false} style={styles.group}>
+        {visiblePurposes.map((purpose: NotificationPurpose, index) => {
           const preference = preferenceMap.get(purpose);
           if (!preference) return null;
-          const scheduledTimeNeedsSave = purpose === "period_window_approaching" &&
-            !preference.inAppEnabled &&
-            (reminderTime !== savedReminderTime || !savedReminderTime);
-          return (
-            <View key={purpose} style={styles.switchRow}>
-              <Text allowFontScaling style={[styles.switchLabel, { color: palette.foreground }]}>{getNotificationPurposeLabel(purpose)}</Text>
-              <Switch
-                accessibilityLabel={getNotificationPurposeLabel(purpose)}
-                accessibilityRole="switch"
-                trackColor={{ false: palette.border, true: palette.sage }}
-                disabled={busy || scheduledTimeNeedsSave}
-                onValueChange={(value) => void run(() => updatePreference({
-                  purpose,
-                  inAppEnabled: value,
-                  ...(preference.localReminderTime === undefined ? {} : { localReminderTime: preference.localReminderTime }),
-                }))}
-                value={preference.inAppEnabled}
-              />
-            </View>
-          );
+          const scheduledTimeNeedsSave = purpose === "period_window_approaching" && !preference.inAppEnabled && (reminderTime !== savedReminderTime || !savedReminderTime);
+          const label = getNotificationPurposeLabel(purpose);
+          return <ListRow key={purpose} palette={palette} icon={purpose === "period_window_approaching" ? "time-outline" : "notifications-outline"} label={label}
+            last={index === visiblePurposes.length - 1 && !cycleWindowPreference}
+            trailing={<Toggle palette={palette} accessibilityLabel={label} value={preference.inAppEnabled} disabled={busy || scheduledTimeNeedsSave}
+              onValueChange={(value) => void run(() => updatePreference({ purpose, inAppEnabled: value, ...(preference.localReminderTime === undefined ? {} : { localReminderTime: preference.localReminderTime }) }))} />} />;
         })}
-        {cycleWindowPreference ? (
-          <View style={styles.reminderTime}>
-            <Text allowFontScaling style={{ color: palette.foreground, fontWeight: "600" }}>Upcoming cycle window reminder time</Text>
-            <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>This clock time follows your saved account time zone: {profile.timeZone ?? "Not set"}. Changing your time zone keeps this clock time.</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Reminder time for cycle window: ${reminderTime || "Choose a time"}`}
-              accessibilityState={{ disabled: busy || !profile.timeZone }}
-              disabled={busy || !profile.timeZone}
-              onPress={() => setReminderPickerOpen(true)}
-              style={({ pressed }) => [styles.button, { borderColor: palette.outline, backgroundColor: palette.surface, opacity: busy || !profile.timeZone ? 0.5 : pressed ? 0.82 : 1 }]}
-            >
-              <Text allowFontScaling style={[bloomType.button, { color: palette.foreground }]}>{reminderTime || "Choose a time"}</Text>
-            </Pressable>
-            {!profile.timeZone ? <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Set an account time zone before choosing a reminder time.</Text> : null}
-            {reminderPickerOpen ? (
-              <DateTimePicker
-                accessibilityLabel="Cycle window reminder time"
-                mode="time"
-                display="default"
-                timeZoneName={profile.timeZone}
-                value={reminderPickerValue}
-                onChange={handleReminderPickerChange}
-              />
-            ) : null}
-            <ActionButton
-              label="Save reminder time"
-              disabled={busy || !profile.timeZone || !reminderTime || reminderTime === savedReminderTime}
-              onPress={() => void run(() => updatePreference({
-                purpose: "period_window_approaching",
-                inAppEnabled: cycleWindowPreference.inAppEnabled,
-                localReminderTime: reminderTime,
-              }), "Reminder time saved.").then((saved) => {
-                if (saved) setReminderTimeDraft(undefined);
-              })}
-              palette={palette}
-            />
-          </View>
-        ) : null}
-      </BloomPanel>
-
+        {cycleWindowPreference ? <ListRow palette={palette} icon="alarm-outline" label="Reminder time" meta={reminderTime || "Choose"} accessibilityLabel={`Reminder time for cycle window: ${reminderTime || "Choose a time"}`}
+          onPress={profile.timeZone && !busy ? () => setReminderPickerOpen(true) : undefined} last /> : null}
+      </Card>
+      {reminderPickerOpen ? <DateTimePicker accessibilityLabel="Cycle window reminder time" mode="time" display={Platform.OS === "ios" ? "spinner" : "default"} timeZoneName={profile.timeZone} value={reminderPickerValue} onChange={handleReminderPickerChange} /> : null}
+      {cycleWindowPreference && reminderTime && reminderTime !== savedReminderTime ? <PillButton palette={palette} label="Save reminder time" disabled={busy || !profile.timeZone} grow={false}
+        onPress={() => void run(() => updatePreference({ purpose: "period_window_approaching", inAppEnabled: cycleWindowPreference.inAppEnabled, localReminderTime: reminderTime }), "Reminder time saved.").then((saved) => { if (saved) setReminderTimeDraft(undefined); })} /> : null}
       <PushSettings palette={palette} />
 
-      {isPrimary ? (
-        <>
-          {cycleSettings === undefined ? (
-            <BloomPanel palette={palette} variant="quiet">
-              <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Cycle settings</Text>
-              <ActivityIndicator accessibilityLabel="Loading cycle settings" />
-            </BloomPanel>
-          ) : (
-            <BloomPanel palette={palette} variant="quiet">
-              <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Cycle settings</Text>
-              <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Average cycle and period lengths are used by the saved cycle settings. Changes are applied by the existing account settings service.</Text>
-              <Text allowFontScaling style={{ color: palette.foreground }}>Cycle length: {cycleDraft.cycleLength} days</Text>
-              <View style={styles.themeChoices}>
-                <ActionButton label="Decrease cycle length" disabled={busy || cycleDraft.cycleLength <= 21} onPress={() => changeCycleDraft({ cycleLength: cycleDraft.cycleLength - 1 })} palette={palette} />
-                <ActionButton label="Increase cycle length" disabled={busy || cycleDraft.cycleLength >= 40} onPress={() => changeCycleDraft({ cycleLength: cycleDraft.cycleLength + 1 })} palette={palette} />
-              </View>
-              <Text allowFontScaling style={{ color: palette.foreground }}>Period length: {cycleDraft.periodLength} days</Text>
-              <View style={styles.themeChoices}>
-                <ActionButton label="Decrease period length" disabled={busy || cycleDraft.periodLength <= 2} onPress={() => changeCycleDraft({ periodLength: cycleDraft.periodLength - 1 })} palette={palette} />
-                <ActionButton label="Increase period length" disabled={busy || cycleDraft.periodLength >= 8} onPress={() => changeCycleDraft({ periodLength: cycleDraft.periodLength + 1 })} palette={palette} />
-              </View>
-              {cycleConflict ? (
-                <>
-                  <Text allowFontScaling accessibilityRole="alert" style={{ color: palette.foreground }}>These cycle settings changed elsewhere. Reload before saving.</Text>
-                  <ActionButton label="Reload cycle settings" disabled={busy} onPress={reloadCycleSettings} palette={palette} />
-                </>
-              ) : null}
-              <ActionButton label="Save cycle settings" disabled={busy || !cycleDraftDirty || cycleConflict} onPress={() => void saveCycleSettings()} palette={palette} />
-            </BloomPanel>
-          )}
-          <BloomPanel palette={palette} variant="sage">
-            <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Private prediction controls</Text>
-            <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Pausing predictions affects only your account and is not shared with your partner.</Text>
-            <SettingSwitch
-              label="Pause predictions"
-              value={cycleSettings?.predictionPaused ?? false}
-              disabled={busy || cycleSettings === undefined}
-              palette={palette}
-              onValueChange={(value) => void run(() => updateCycleSettings({ predictionPaused: value }))}
-            />
-            <Text allowFontScaling accessibilityRole="header" style={[bloomType.heading, { color: palette.foreground }]}>Private context</Text>
-            {segmentOptions?.eligibleStartDates.map((date) => (
-              <ActionButton
-                key={date}
-                label={segmentOptions.activeStartDate === date ? `Current context: ${date}` : `Start private context at ${date}`}
-                disabled={busy || segmentOptions.activeStartDate === date}
-                onPress={() => void run(() => createSegment({ startDate: date }), "Private context updated.")}
-                palette={palette}
-              />
-            ))}
-            {segmentOptions === null ? <Text allowFontScaling style={{ color: palette.muted }}>Private context controls are unavailable while prediction context is disabled or history is incomplete.</Text> : null}
-          </BloomPanel>
-          <BloomPanel palette={palette} variant="quiet">
-            <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Sharing</Text>
-            <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Changes take effect through your account’s sharing settings.</Text>
-            {couple?.sharingSettings ? (
-              <>
-                <SettingSwitch label="Share phase" value={couple.sharingSettings.phase} disabled={busy} palette={palette} onValueChange={(value) => void changeSharing("sharingPhase", value)} />
-                <SettingSwitch label="Share pain details" value={couple.sharingSettings.pain} disabled={busy} palette={palette} onValueChange={(value) => void changeSharing("sharingPain", value)} />
-                <SettingSwitch label="Allow period assistance" value={couple.sharingSettings.periodWrite} disabled={busy || !couple.sharingSettings.phase} palette={palette} onValueChange={(value) => void changeSharing("sharingPeriodWrite", value)} />
-              </>
-            ) : <Text allowFontScaling style={{ color: palette.muted }}>Sharing controls are unavailable for this account.</Text>}
-          </BloomPanel>
-        </>
-      ) : null}
+      <GroupLabel palette={palette}>App</GroupLabel>
+      <Card palette={palette} padded={false} style={styles.group}>
+        <ListRow palette={palette} icon="moon-outline" label="Appearance" trailing={<View style={[styles.segment, { backgroundColor: palette.paper2 }]} accessibilityRole="radiogroup">
+          {themeModes.map((choice) => <Pressable key={choice} accessibilityRole="radio" accessibilityLabel={`${cap(choice)} appearance`} accessibilityState={{ checked: themeMode === choice, disabled: !themeReady }} disabled={!themeReady}
+            onPress={() => void setThemeMode(choice).catch(() => setError("Unable to save appearance preference. Try again."))}
+            style={[styles.segmentItem, themeMode === choice ? { backgroundColor: palette.foreground } : null]}>
+            <Text style={[styles.segmentText, { color: themeMode === choice ? palette.background : palette.muted }]}>{cap(choice)}</Text>
+          </Pressable>)}
+        </View>} />
+        <ListRow palette={palette} icon="person-outline" label="Profile" meta={profile.preferredName || "Add a name"} onPress={() => setSheet("profile")} />
+        <ListRow palette={palette} icon="globe-outline" label="Time zone" sub={zone && zone !== profile.timeZone ? `This device: ${zone}` : null} meta={profile.timeZone ?? "Not set"}
+          onPress={zone && zone !== profile.timeZone && !busy ? () => void run(() => updateTimeZone({ timeZone: zone }), "Time zone updated.") : undefined}
+          accessibilityLabel={zone && zone !== profile.timeZone ? "Use this device time zone" : "Time zone"} />
+        <ListRow palette={palette} icon="log-out-outline" label={busy ? "Signing out…" : "Sign out"} accessibilityLabel={busy ? "Signing out" : "Sign out"} tone="accent" chevron={false} last
+          onPress={busy ? undefined : () => void run(async () => { await unregisterBeforeSignOut(unregisterPush); await signOut(); }, "Signed out.")} />
+      </Card>
+      <Text style={[styles.footnote, { color: palette.faint }]}>Account deletion opens once the data-retention policy is approved.</Text>
 
-      <BloomPanel palette={palette} variant="quiet">
-        <Text allowFontScaling accessibilityRole="header" style={[bloomType.section, { color: palette.foreground }]}>Account</Text>
-        <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>Account deletion is unavailable until the retention and deletion policy is approved.</Text>
-        <ActionButton label={busy ? "Signing out" : "Sign out"} disabled={busy} onPress={() => void run(async () => {
-          await unregisterBeforeSignOut(unregisterPush);
-          await signOut();
-        }, "Signed out.")} palette={palette} />
-      </BloomPanel>
+      <BloomSheet visible={sheet === "cycle"} onClose={closeSheet} palette={palette} title="Your usual cycle" subtitle="Used until your logged history is long enough to speak for itself.">
+        <Stepper palette={palette} label="Cycle length" value={cycleDraft.cycleLength} unit="days" min={21} max={40} disabled={busy}
+          onDecrease={() => changeCycleDraft({ cycleLength: cycleDraft.cycleLength - 1 })} onIncrease={() => changeCycleDraft({ cycleLength: cycleDraft.cycleLength + 1 })} />
+        <Stepper palette={palette} label="Period length" value={cycleDraft.periodLength} unit="days" min={2} max={8} disabled={busy}
+          onDecrease={() => changeCycleDraft({ periodLength: cycleDraft.periodLength - 1 })} onIncrease={() => changeCycleDraft({ periodLength: cycleDraft.periodLength + 1 })} />
+        {cycleConflict ? <>
+          <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>These cycle settings changed elsewhere. Reload before saving.</Text>
+          <PillButton palette={palette} kind="ghost" label="Reload cycle settings" disabled={busy} onPress={reloadCycleSettings} grow={false} />
+        </> : null}
+        <PillButton palette={palette} label="Save cycle settings" disabled={busy || !cycleDraftDirty || cycleConflict} grow={false} style={styles.go}
+          onPress={() => void saveCycleSettings().then((saved) => { if (saved) closeSheet(); })} />
+      </BloomSheet>
+
+      <BloomSheet visible={sheet === "sharing"} onClose={closeSheet} palette={palette} title={`What ${partnerName ?? "your partner"} can see`} subtitle="Changes apply right away.">
+        {couple?.sharingSettings ? <Card palette={palette} padded={false} style={styles.group}>
+          <ListRow palette={palette} icon="calendar-outline" label="Phase and period timing" trailing={<Toggle palette={palette} accessibilityLabel="Share phase" value={couple.sharingSettings.phase} disabled={busy} onValueChange={(value) => void changeSharing("sharingPhase", value)} />} />
+          <ListRow palette={palette} icon="pulse-outline" label="Pain check-ins" trailing={<Toggle palette={palette} accessibilityLabel="Share pain details" value={couple.sharingSettings.pain} disabled={busy} onValueChange={(value) => void changeSharing("sharingPain", value)} />} />
+          <ListRow palette={palette} icon="water-outline" label={`Let ${partnerName ?? "them"} log my period`} sub={couple.sharingSettings.phase ? null : "Needs phase sharing on"} last
+            trailing={<Toggle palette={palette} accessibilityLabel="Allow period assistance" value={couple.sharingSettings.periodWrite} disabled={busy || !couple.sharingSettings.phase} onValueChange={(value) => void changeSharing("sharingPeriodWrite", value)} />} />
+        </Card> : <Text style={[styles.notice, { color: palette.muted }]}>Sharing controls are unavailable for this account.</Text>}
+        <PillButton palette={palette} label="Done" onPress={closeSheet} grow={false} style={styles.go} />
+      </BloomSheet>
+
+      <BloomSheet visible={sheet === "context"} onClose={closeSheet} palette={palette} title="Private context" subtitle="Start estimates fresh from a period you choose, for example after a big change. Only you see this.">
+        {segmentOptions === undefined ? <ActivityIndicator accessibilityLabel="Loading context options" /> : null}
+        {segmentOptions === null ? <Text style={[styles.notice, { color: palette.muted }]}>Unavailable while prediction context is off or history is incomplete.</Text> : null}
+        {segmentOptions?.eligibleStartDates.length === 0 ? <Text style={[styles.notice, { color: palette.muted }]}>No eligible periods yet.</Text> : null}
+        {segmentOptions?.eligibleStartDates.length ? <Card palette={palette} padded={false} style={styles.group}>
+          {segmentOptions.eligibleStartDates.map((date, index, list) => {
+            const active = segmentOptions.activeStartDate === date;
+            return <ListRow key={date} palette={palette} icon={active ? "checkmark-circle" : "ellipse-outline"} iconColor={active ? palette.online : undefined} label={formatShortDate(date)}
+              meta={active ? "Current" : null} accessibilityLabel={active ? `Current context: ${date}` : `Start private context at ${date}`} last={index === list.length - 1}
+              onPress={active || busy ? undefined : () => void run(() => createSegment({ startDate: date }), "Private context updated.")} />;
+          })}
+        </Card> : null}
+      </BloomSheet>
+
+      <BloomSheet visible={sheet === "profile"} onClose={closeSheet} palette={palette} title="Profile">
+        <TextInput accessibilityLabel="Preferred name" maxLength={40} editable={!busy} placeholder="Preferred name" placeholderTextColor={palette.faint} value={nameDraft}
+          onChangeText={(value) => { setNameDraft(value); setProfileDraftDirty(true); setProfileConflict(false); }}
+          style={[styles.input, { color: palette.foreground, borderColor: palette.rule, backgroundColor: palette.card }]} />
+        <Eyebrow palette={palette}>Gender</Eyebrow>
+        <View style={styles.chips}>
+          {genderOptions.map((option) => <Chip key={option.value} palette={palette} label={option.label} accessibilityLabel={`Gender: ${option.label}`} selected={genderDraft === option.value} disabled={busy}
+            onPress={() => { setGenderDraft(option.value); setProfileDraftDirty(true); setProfileConflict(false); }} />)}
+        </View>
+        <Eyebrow palette={palette}>Relationship term</Eyebrow>
+        <View style={styles.chips}>
+          {partnerTypeOptions.map((option) => <Chip key={option.value} palette={palette} label={option.label} accessibilityLabel={`Relationship term: ${option.label}`} selected={partnerTypeDraft === option.value} disabled={busy}
+            onPress={() => { setPartnerTypeDraft(option.value); setProfileDraftDirty(true); setProfileConflict(false); }} />)}
+        </View>
+        {profileConflict ? <>
+          <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>Profile preferences changed elsewhere. Reload before saving.</Text>
+          <PillButton palette={palette} kind="ghost" label="Reload profile preferences" disabled={busy} onPress={reloadProfilePreferences} grow={false} />
+        </> : null}
+        <PillButton palette={palette} label="Save profile preferences" disabled={busy || profileConflict || !profileDraftDirty} grow={false} style={styles.go}
+          onPress={() => void saveProfilePreferences().then((saved) => { if (saved) closeSheet(); })} />
+      </BloomSheet>
     </BloomScreen>
   );
 }
 
-function SettingSwitch({
-  label,
-  value,
-  disabled,
-  palette,
-  onValueChange,
-}: {
-  label: string;
-  value: boolean;
-  disabled: boolean;
-  palette: (typeof mobileColors)["light"] | (typeof mobileColors)["dark"];
-  onValueChange: (value: boolean) => void;
-}) {
-  return (
-    <View style={styles.switchRow}>
-      <Text allowFontScaling style={[styles.switchLabel, { color: palette.foreground }]}>{label}</Text>
-      <Switch accessibilityLabel={label} accessibilityRole="switch" trackColor={{ false: palette.border, true: palette.sage }} disabled={disabled} onValueChange={onValueChange} value={value} />
-    </View>
-  );
-}
-
-function ActionButton({
-  label,
-  disabled,
-  onPress,
-  palette,
-}: {
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-  palette: (typeof mobileColors)["light"] | (typeof mobileColors)["dark"];
-}) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, { borderColor: palette.outline, backgroundColor: palette.surface, opacity: disabled ? 0.5 : pressed ? 0.82 : 1 }]}>
-      <Text allowFontScaling style={[bloomType.button, { color: palette.foreground }]}>{label}</Text>
+function Stepper({ palette, label, value, unit, min, max, disabled, onDecrease, onIncrease }: { palette: MobilePalette; label: string; value: number; unit: string; min: number; max: number; disabled: boolean; onDecrease: () => void; onIncrease: () => void }) {
+  return <View style={[styles.stepper, { borderColor: palette.rule, backgroundColor: palette.card }]}>
+    <Text style={[styles.stepLabel, { color: palette.foreground }]}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${label.toLowerCase()}`} disabled={disabled || value <= min} onPress={onDecrease} style={[styles.stepButton, { borderColor: palette.rule, opacity: disabled || value <= min ? 0.4 : 1 }]}>
+      <Ionicons name="remove" size={18} color={palette.foreground} />
     </Pressable>
-  );
+    <Text accessibilityLabel={`${label}: ${value} ${unit}`} style={[styles.stepValue, { color: palette.foreground }]}>{value}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${label.toLowerCase()}`} disabled={disabled || value >= max} onPress={onIncrease} style={[styles.stepButton, { borderColor: palette.rule, opacity: disabled || value >= max ? 0.4 : 1 }]}>
+      <Ionicons name="add" size={18} color={palette.foreground} />
+    </Pressable>
+  </View>;
 }
 
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
-  switchRow: { minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
-  reminderTime: { gap: 10, paddingTop: 8 },
-  switchLabel: { flex: 1, ...bloomType.body },
-  themeChoices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  themeChoice: { flexGrow: 1, flexBasis: 112, justifyContent: "center", minHeight: 52, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
-  input: { minHeight: 52, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
-  button: { minHeight: 52, alignSelf: "flex-start", justifyContent: "center", borderWidth: 1, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 },
+  flex: { flex: 1 },
+  profile: { flexDirection: "row", alignItems: "center", gap: 13, marginTop: 8 },
+  profileSub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: 2 },
+  notice: { fontFamily: bloomFonts.medium, fontSize: 13.5, lineHeight: 19 },
+  group: { paddingHorizontal: 14, paddingVertical: 2 },
+  segment: { flexDirection: "row", borderRadius: 11, padding: 3, marginLeft: "auto" },
+  segmentItem: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 },
+  segmentText: { fontFamily: bloomFonts.semibold, fontSize: 12, lineHeight: 15 },
+  footnote: { fontFamily: bloomFonts.regular, fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: 6 },
+  go: { minHeight: 50, borderRadius: 25 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
+  input: { fontFamily: bloomFonts.regular, fontSize: 15.5, minHeight: 50, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
+  stepLabel: { flex: 1, fontFamily: bloomFonts.medium, fontSize: 15, lineHeight: 20 },
+  stepButton: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  stepValue: { fontFamily: bloomFonts.display, fontSize: 24, lineHeight: 28, minWidth: 30, textAlign: "center" },
 });

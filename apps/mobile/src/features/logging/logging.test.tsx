@@ -22,7 +22,7 @@ describe("mobile logging safety", () => {
     expect(source).toContain("loggingApi.periods.assistLogPeriodStart");
     expect(source).toContain("loggingApi.periods.updatePeriodEvent");
     expect(source).toContain("!period.canCorrect");
-    expect(source).toContain("entry.period?.canCorrect");
+    expect(source).toContain("period.canCorrect && period._id");
     expect(source).toContain("loggingApi.periods.deletePeriodEvent");
     expect(source).toContain("expectedAuthorityVersion: period.authorityVersion");
   });

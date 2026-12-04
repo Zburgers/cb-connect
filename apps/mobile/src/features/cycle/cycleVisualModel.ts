@@ -145,7 +145,9 @@ export function loggedCertainty(date: string, _today: string, periods: readonly 
   return best;
 }
 
-export function buildCalendarMonth({ year, month, today, periods, cycleLength, periodLength, estimatesAllowed = true }: {
+export function buildCalendarMonth({ year, month, today, periods, cycleLength, periodLength, estimatesAllowed = true, anchorStart = null }: {
+  /** Start of the current cycle as the server sees it (Today's ring), so the calendar agrees with Today. */
+  anchorStart?: string | null;
   year: number;
   month: number;
   today: string;
@@ -157,7 +159,7 @@ export function buildCalendarMonth({ year, month, today, periods, cycleLength, p
 }): { leading: number; cells: CalendarCell[] } {
   const length = cycleLength ?? 28;
   const bleed = periodLength ?? 5;
-  const starts = [...new Set(periods.map((period) => period.startDate).filter(isDateOnly))].sort();
+  const starts = [...new Set([...periods.map((period) => period.startDate), ...(isDateOnly(anchorStart) ? [anchorStart] : [])].filter(isDateOnly))].sort();
   const first = Date.UTC(year, month, 1);
   const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const leading = (new Date(first).getUTCDay() + 6) % 7;
@@ -254,6 +256,18 @@ export function ringDotPhase(n: number, today: number, length: number, phase: Ph
   if (n === today) return phase;
   const bleed = phase === "menstruation" ? Math.max(periodLength, today) : periodLength;
   return phaseForCycleDay(n, length, bleed);
+}
+
+/** Contiguous runs of days that share a phase, for the ring's arcs. */
+export function ringSegments(length: number, periodLength: number, phase: PhaseKey, today: number): { from: number; to: number; phase: PhaseKey }[] {
+  const out: { from: number; to: number; phase: PhaseKey }[] = [];
+  for (let n = 1; n <= length; n += 1) {
+    const p = ringDotPhase(n, today, length, phase, periodLength);
+    const last = out[out.length - 1];
+    if (last && last.phase === p && last.to === n - 1) last.to = n;
+    else out.push({ from: n, to: n, phase: p });
+  }
+  return out;
 }
 
 /** Dot positions for the cycle ring, clockwise from 12 o'clock. */

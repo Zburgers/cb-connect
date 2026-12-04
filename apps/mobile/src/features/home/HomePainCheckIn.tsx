@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { api } from "../../convex/api";
-import { mobileColors } from "../../theme/tokens";
-import { BloomPanel } from "../../components/BloomPanel";
+import { mobileColors, type MobilePalette } from "../../theme/tokens";
 import { BloomText as Text } from "../../components/BloomText";
-import { bloomType } from "../../theme/typography";
+import { bloomFonts } from "../../theme/typography";
+import { Card, Chip, PillButton } from "../../ui/bloom";
 import { isValidTimeZone, localDate } from "../logging/logging";
+import { loggingApi } from "../logging/loggingApi";
 import type { PainTag } from "../cycle/CycleDashboardModel";
-import { PAIN_NOTE_PRIVACY_COPY } from "./HomeModel";
 
 const TAGS = [
   ["cramps", "Cramps"],
@@ -114,30 +115,22 @@ export function HomePainCheckIn({
 
   if (!online) {
     return (
-      <BloomPanel palette={palette} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.outline }]}>
-        <Text style={{ color: palette.muted }}>Offline. Nothing can be saved until your connection returns.</Text>
-      </BloomPanel>
+      <Text style={[styles.hint, { color: palette.muted }]}>Offline. Nothing can be saved until your connection returns.</Text>
     );
   }
   if (account === undefined) {
     return (
-      <BloomPanel palette={palette} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.outline }]}>
-        <Text style={{ color: palette.muted }}>Checking your account timezone…</Text>
-      </BloomPanel>
+      <Text style={[styles.hint, { color: palette.muted }]}>Checking your account timezone…</Text>
     );
   }
   if (!isValidTimeZone(timeZone)) {
     return (
-      <BloomPanel palette={palette} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.outline }]}>
-        <Text style={{ color: palette.muted }}>Account timezone is unavailable. Add it in Settings before saving.</Text>
-      </BloomPanel>
+      <Text style={[styles.hint, { color: palette.muted }]}>Account timezone is unavailable. Add it in Settings before saving.</Text>
     );
   }
   if (!sourceDate || painHistory === undefined) {
     return (
-      <BloomPanel palette={palette} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.outline }]}>
-        <Text style={{ color: palette.muted }}>Loading today’s check-in…</Text>
-      </BloomPanel>
+      <Text style={[styles.hint, { color: palette.muted }]}>Loading today’s check-in…</Text>
     );
   }
 
@@ -228,171 +221,97 @@ function PainCheckInForm({
     }
   }
 
+  const periodShortcut = variant === "sheet" ? <PeriodStartChip palette={palette} today={sourceDate} /> : null;
   const content = (
     <>
-      {variant === "panel" ? <>
-      <Text style={[styles.eyebrow, { color: palette.muted }]}>Body check-in</Text>
-      <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>
-        How does today feel?
-      </Text>
-      </> : null}
-      <Text style={{ color: palette.muted }}>
-        Choose the closest feeling first. The number stays here for accuracy, not as the main story.
-      </Text>
-
-      <View style={styles.grid}>
+      <Text style={[styles.sub, { color: palette.muted }]}>One tap is enough. Your partner only sees pain if you choose to share it.</Text>
+      <View style={styles.feelGrid}>
         {FEELINGS.map((feeling) => {
           const selected = feelingLabel(score) === feeling.label;
           return (
-            <Pressable
-              key={feeling.label}
-              accessibilityRole="button"
-              accessibilityLabel={`${feeling.label}: ${feeling.help}`}
-              accessibilityState={{ selected }}
+            <Pressable key={feeling.label} accessibilityRole="button" accessibilityLabel={`${feeling.label}: ${feeling.help}`} accessibilityState={{ selected }}
               onPress={() => setScore(feeling.score)}
-              style={[
-                styles.feeling,
-                {
-                  backgroundColor: selected ? palette.accent : palette.surface,
-                  borderColor: selected ? palette.accent : palette.border,
-                },
-              ]}
-            >
-              <Text style={{ color: selected ? palette.onAccent : palette.foreground, fontWeight: "700" }}>
-                {feeling.label}
-              </Text>
-              <Text style={{ color: selected ? palette.onAccent : palette.muted, fontSize: 12 }}>
-                {feeling.help}
-              </Text>
+              style={({ pressed }) => [styles.feeling, { borderColor: selected ? palette.foreground : palette.rule, borderWidth: selected ? 1.5 : 1, backgroundColor: selected ? palette.surface : palette.card, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
+              <Text style={[styles.feelingText, { color: palette.foreground }]}>{feeling.label}</Text>
             </Pressable>
           );
         })}
       </View>
-
       <View style={styles.intensityRow}>
-        <View style={styles.flex}>
-          <Text style={{ color: palette.foreground, fontWeight: "700" }}>Fine tune intensity</Text>
-          <Text style={{ color: palette.muted }}>Saved as {score}/10 for your history.</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Decrease pain intensity"
-          accessibilityState={{ disabled: score <= 0 }}
-          disabled={score <= 0}
-          onPress={() => setScore((value) => Math.max(0, value - 1))}
-          style={[styles.stepper, { backgroundColor: palette.highlight, borderColor: palette.border }]}
-        >
-          <Text style={{ color: palette.foreground }}>−</Text>
+        <Text style={[styles.hint, styles.flex, { color: palette.muted }]}>Fine-tune · saved as {score}/10</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Decrease pain intensity" accessibilityState={{ disabled: score <= 0 }} disabled={score <= 0}
+          onPress={() => setScore((value) => Math.max(0, value - 1))} style={[styles.stepper, { borderColor: palette.rule }]}>
+          <Ionicons name="remove" size={17} color={palette.foreground} />
         </Pressable>
-        <Text accessibilityLabel={`Pain intensity ${score} out of 10`} style={[styles.score, { color: palette.foreground }]}>
-          {score}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Increase pain intensity"
-          accessibilityState={{ disabled: score >= 10 }}
-          disabled={score >= 10}
-          onPress={() => setScore((value) => Math.min(10, value + 1))}
-          style={[styles.stepper, { backgroundColor: palette.highlight, borderColor: palette.border }]}
-        >
-          <Text style={{ color: palette.foreground }}>+</Text>
+        <Text accessibilityLabel={`Pain intensity ${score} out of 10`} style={[styles.score, { color: palette.foreground }]}>{score}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Increase pain intensity" accessibilityState={{ disabled: score >= 10 }} disabled={score >= 10}
+          onPress={() => setScore((value) => Math.min(10, value + 1))} style={[styles.stepper, { borderColor: palette.rule }]}>
+          <Ionicons name="add" size={17} color={palette.foreground} />
         </Pressable>
       </View>
-
-      <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-        What is asking for attention?
-      </Text>
-      <View style={styles.grid}>
+      <View style={styles.chips}>
         {TAGS.map(([value, label]) => {
           const selected = tags.includes(value);
-          return (
-            <Pressable
-              key={value}
-              accessibilityRole="button"
-              accessibilityLabel={`${selected ? "Remove" : "Add"} ${label}`}
-              accessibilityState={{ selected }}
-              onPress={() => setTags((current) => selected ? current.filter((tag) => tag !== value) : [...current, value])}
-              style={[
-                styles.tag,
-                {
-                  backgroundColor: selected ? palette.highlight : palette.surface,
-                  borderColor: palette.border,
-                },
-              ]}
-            >
-              <Text style={{ color: palette.foreground }}>{label}</Text>
-            </Pressable>
-          );
+          return <Chip key={value} palette={palette} label={label} selected={selected} accessibilityLabel={`${selected ? "Remove" : "Add"} ${label}`}
+            onPress={() => setTags((current) => selected ? current.filter((tag) => tag !== value) : [...current, value])} />;
         })}
+        {periodShortcut}
       </View>
-
-      <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-        Private note for your own history
-      </Text>
-      <Text style={{ color: palette.muted }}>{PAIN_NOTE_PRIVACY_COPY}</Text>
       <TextInput
         accessibilityLabel="Pain note, optional"
         maxLength={140}
         multiline
         onChangeText={setNote}
-        placeholder="What would help you remember today?"
-        placeholderTextColor={palette.muted}
-        style={[styles.note, { backgroundColor: palette.surface, borderColor: palette.controlBorder, color: palette.foreground }]}
+        placeholder="A private note for your history (optional)"
+        placeholderTextColor={palette.faint}
+        style={[styles.note, { backgroundColor: palette.card, borderColor: palette.rule, color: palette.foreground }]}
         value={note}
       />
-      <Text style={[styles.counter, { color: palette.muted }]}>{note.length}/140</Text>
-      {!online ? (
-        <Text style={{ color: palette.muted }}>
-          Offline. Nothing can be saved until your connection returns.
-        </Text>
-      ) : null}
-      {dateChanged ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: palette.foreground }}>
-          The date changed. Today’s check-in is ready. Review it before saving.
-        </Text>
-      ) : null}
-      {error ? <Text accessibilityRole="alert" style={{ color: palette.foreground }}>{error}</Text> : null}
-      {saved ? <Text accessibilityLiveRegion="polite" style={{ color: palette.foreground }}>Check-in saved.</Text> : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={busy ? "Saving check-in" : "Save today’s signal"}
-        accessibilityState={{ disabled: busy || !online }}
-        disabled={busy || !online}
-        onPress={() => void submit()}
-        style={[styles.save, { backgroundColor: palette.foreground, opacity: busy || !online ? 0.55 : 1 }]}
-      >
-        <Text style={{ color: palette.background, fontWeight: "700" }}>
-          {busy ? "Saving…" : saved ? "Check-in saved" : "Save today’s signal"}
-        </Text>
-      </Pressable>
+      {note.length > 100 ? <Text style={[styles.counter, { color: palette.faint }]}>{note.length}/140</Text> : null}
+      {!online ? <Text style={[styles.hint, { color: palette.muted }]}>Offline. Nothing can be saved until your connection returns.</Text> : null}
+      {dateChanged ? <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: palette.foreground }]}>The date changed. Today’s check-in is ready. Review it before saving.</Text> : null}
+      {error ? <Text accessibilityRole="alert" style={[styles.hint, { color: palette.accentInk }]}>{error}</Text> : null}
+      <PillButton palette={palette} label={busy ? "Saving…" : saved ? "Saved" : "Save check-in"} accessibilityLabel={busy ? "Saving check-in" : "Save today’s signal"}
+        disabled={busy || !online} onPress={() => void submit()} style={styles.save} grow={false} />
     </>
   );
   if (variant === "sheet") return <View style={styles.sheetBody}>{content}</View>;
-  return (
-    <BloomPanel palette={palette}
-      style={[
-        styles.card,
-        { backgroundColor: palette.surface, borderColor: palette.outline },
-      ]}
-    >
-      {content}
-    </BloomPanel>
-  );
+  return <Card palette={palette} style={styles.sheetBody}>{content}</Card>;
+}
+
+/** "My period started today" in the check-in sheet: logs the start when no period is open. */
+function PeriodStartChip({ palette, today }: { palette: MobilePalette; today: string }) {
+  const online = useConvexConnectionState().isWebSocketConnected;
+  const periods = useQuery(loggingApi.history.getPeriodHistory, online ? {} : "skip") as readonly { endDate?: string; startDate: string }[] | undefined;
+  const capabilities = useQuery(api.queries.capabilities.getCapabilities, online ? {} : "skip");
+  const logStart = useMutation(loggingApi.periods.logPeriodStart);
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  if (!periods || periods.some((period) => !period.endDate) && state !== "done") return null;
+  const press = async () => {
+    if (state !== "idle" && state !== "error") return;
+    setState("busy");
+    try {
+      await logStart({ startDate: today, ...(capabilities?.cycleFactsV1 ? { startCertainty: "exact" as const } : {}) });
+      setState("done");
+    } catch { setState("error"); }
+  };
+  return <Chip palette={palette} icon="water-outline" tone="accent" selected={state === "done"} disabled={!online || state === "busy"}
+    label={state === "done" ? "Period start logged" : state === "error" ? "Couldn’t log, try again" : "My period started today"} onPress={() => void press()} />;
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 14 },
-  sheetBody: { gap: 14 },
-  eyebrow: { ...bloomType.label, fontSize: 12, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase" },
-  title: { ...bloomType.heading },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  feeling: { minWidth: "47%", flexGrow: 1, borderRadius: 20, borderWidth: 1, padding: 14, gap: 5 },
-  intensityRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  sheetBody: { gap: 13 },
   flex: { flex: 1 },
-  stepper: { minWidth: 48, minHeight: 48, borderWidth: 1, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  score: { minWidth: 30, textAlign: "center", fontSize: 26, fontWeight: "700" },
-  tag: { minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderRadius: 22, justifyContent: "center" },
-  note: { minHeight: 80, borderWidth: 1, borderRadius: 20, padding: 12, textAlignVertical: "top" },
-  counter: { alignSelf: "flex-end", marginTop: -10, fontSize: 12 },
-  save: { minHeight: 50, borderRadius: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  sub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: -6 },
+  feelGrid: { flexDirection: "row", gap: 7 },
+  feeling: { flex: 1, minHeight: 56, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  feelingText: { fontFamily: bloomFonts.semibold, fontSize: 13.5, lineHeight: 18 },
+  intensityRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  hint: { fontFamily: bloomFonts.regular, fontSize: 13, lineHeight: 18 },
+  stepper: { width: 36, height: 36, borderWidth: 1, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  score: { minWidth: 24, textAlign: "center", fontFamily: bloomFonts.display, fontSize: 22, lineHeight: 26 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
+  note: { minHeight: 64, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, textAlignVertical: "top", fontFamily: bloomFonts.regular, fontSize: 15 },
+  counter: { alignSelf: "flex-end", marginTop: -8, fontSize: 12 },
+  save: { minHeight: 50, borderRadius: 25 },
 });

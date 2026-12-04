@@ -3,13 +3,14 @@ import { Link } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { BloomText as Text } from "../../components/BloomText";
 import { api } from "../../convex/api";
 import { loggingApi } from "../logging/loggingApi";
 import { loggingErrorMessage } from "../logging/logging";
 import type { MobilePalette } from "../../theme/tokens";
-import { bloomFonts, bloomType } from "../../theme/typography";
+import { bloomFonts } from "../../theme/typography";
+import { Card, Eyebrow, PillButton } from "../../ui/bloom";
 import { addDays, formatRange, formatShortDate, getPeriodCardState, type HistoryPeriod, type PeriodCardState } from "./cycleVisualModel";
 
 /**
@@ -68,25 +69,25 @@ export function PeriodCardView({ state, palette, busy, online, error, done, onSt
   onEnd: () => void;
 }): React.JSX.Element {
   const disabled = busy || !online;
+  const onDue = state.kind === "due";
   const feedback = <>
-    {error ? <Text accessibilityRole="alert" style={[styles.feedback, { color: state.kind === "due" ? "#FFFFFF" : palette.accentInk }]}>{error}</Text> : null}
-    {done ? <Text accessibilityLiveRegion="polite" style={[styles.feedback, { color: state.kind === "due" ? "#FFFFFF" : palette.sage }]}>{done}</Text> : null}
-    {!online ? <Text style={[styles.feedback, { color: state.kind === "due" ? "#FFFFFF" : palette.muted }]}>Offline. Logging returns when you reconnect.</Text> : null}
+    {error ? <Text accessibilityRole="alert" style={[styles.feedback, { color: onDue ? "#FFFFFF" : palette.accentInk }]}>{error}</Text> : null}
+    {done ? <Text accessibilityLiveRegion="polite" style={[styles.feedback, { color: onDue ? "#FFFFFF" : palette.online }]}>{done}</Text> : null}
+    {!online ? <Text style={[styles.feedback, { color: onDue ? "rgba(255,255,255,0.85)" : palette.muted }]}>Offline. Logging returns when you reconnect.</Text> : null}
   </>;
 
   if (state.kind === "due") {
     return <View accessibilityLabel="Period expected soon" style={styles.dueShadow}>
       <LinearGradient colors={["#B4534A", "#8E4566"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.due}>
-        <LinearGradient pointerEvents="none" colors={["rgba(240, 190, 140, 0.55)", "transparent"]} start={{ x: 1, y: 0 }} end={{ x: 0.3, y: 0.7 }} style={StyleSheet.absoluteFill} />
-        <Text style={[bloomType.label, styles.dueEyebrow]}>EXPECTED ANY DAY</Text>
+        <LinearGradient pointerEvents="none" colors={["rgba(236, 184, 128, 0.62)", "rgba(236, 184, 128, 0)"]} start={{ x: 1, y: 0 }} end={{ x: 0.35, y: 0.65 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient pointerEvents="none" colors={["rgba(150, 118, 190, 0)", "rgba(150, 118, 190, 0.55)"]} start={{ x: 0.6, y: 0.3 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+        <Eyebrow palette={palette} color="rgba(255,255,255,0.82)">Expected any day</Eyebrow>
         <Text accessibilityRole="header" style={styles.dueTitle}>Has your period started?</Text>
         <View style={styles.row}>
-          <Chip label="Today" onPress={onStartToday} disabled={disabled} />
-          <Chip label="Yesterday" onPress={onStartYesterday} disabled={disabled} />
+          <PillButton palette={palette} kind="glassy" label="Today" accessibilityLabel="My period started today" disabled={disabled} onPress={onStartToday} />
+          <PillButton palette={palette} kind="glassy" label="Yesterday" accessibilityLabel="My period started yesterday" disabled={disabled} onPress={onStartYesterday} />
           <Link href="/(app)/log" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Pick another start day" disabled={disabled} style={StyleSheet.flatten([styles.chip, { opacity: disabled ? 0.55 : 1 }])}>
-              <Text style={[bloomType.button, styles.chipText]}>Other day</Text>
-            </Pressable>
+            <PillButton palette={palette} kind="glassy" label="Other day" accessibilityLabel="Pick another start day" disabled={disabled} />
           </Link>
         </View>
         {feedback}
@@ -95,81 +96,64 @@ export function PeriodCardView({ state, palette, busy, online, error, done, onSt
   }
 
   if (state.kind === "stale") {
-    return <View accessibilityLabel="Unfinished period entry" style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-      <Text style={[bloomType.label, { color: palette.accentInk }]}>{`STILL OPEN SINCE ${formatShortDate(state.startDate).toUpperCase()}`}</Text>
-      <Text accessibilityRole="header" style={[styles.quietTitle, { color: palette.foreground }]}>Did that period end?</Text>
-      <Text style={[bloomType.caption, { color: palette.muted }]}>Add its end date so your cycle and estimates stay accurate.</Text>
+    return <Card palette={palette} accessibilityLabel="Unfinished period entry">
+      <Eyebrow palette={palette} color={palette.menInk}>{`Still open since ${formatShortDate(state.startDate)}`}</Eyebrow>
+      <Text accessibilityRole="header" style={[styles.cardTitle, { color: palette.foreground }]}>Did that period end?</Text>
+      <Text style={[styles.body, { color: palette.muted }]}>Add its end date so your cycle and estimates stay accurate.</Text>
       <View style={styles.row}>
         <Link href="/(app)/log" asChild>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fix period dates" style={StyleSheet.flatten([styles.solid, { backgroundColor: palette.accent }])}>
-            <Text style={[bloomType.button, { color: palette.onAccent }]}>Fix dates</Text>
-          </Pressable>
+          <PillButton palette={palette} label="Fix dates" accessibilityLabel="Fix period dates" />
         </Link>
       </View>
-    </View>;
+    </Card>;
   }
 
   if (state.kind === "ongoing") {
-    return <View accessibilityLabel={`Period day ${state.day}`} style={[styles.card, { backgroundColor: palette.highlight, borderColor: palette.border }]}>
-      <Text style={[bloomType.label, { color: palette.accentInk }]}>{`PERIOD · STARTED ${formatShortDate(state.startDate).toUpperCase()}`}</Text>
-      <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>Day {state.day}</Text>
+    const bars = Math.max(5, state.day);
+    return <View accessibilityLabel={`Period day ${state.day}`} style={[styles.ongoing, { backgroundColor: palette.accentSoft, borderColor: palette.rule }]}>
+      <Eyebrow palette={palette} color={palette.accent}>{`Period · started ${formatShortDate(state.startDate)}`}</Eyebrow>
+      <Text accessibilityRole="header" style={[styles.cardTitle, { color: palette.foreground }]}>Day {state.day}</Text>
       <View style={styles.progress} accessible={false}>
-        {Array.from({ length: Math.max(5, state.day) }, (_, index) => <View key={index} style={[styles.segment, { backgroundColor: palette.phase.menstruation, opacity: index < state.day ? 1 : 0.25 }]} />)}
+        {Array.from({ length: bars }, (_, index) => <View key={index} style={[styles.segment, { backgroundColor: palette.phase.menstruation, opacity: index < state.day ? 1 : 0.22 }]} />)}
       </View>
       <View style={styles.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel="My period ended today" disabled={disabled} onPress={onEnd} style={({ pressed }) => [styles.solid, { backgroundColor: palette.accent, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 }]}>
-          <Text style={[bloomType.button, { color: palette.onAccent }]}>It ended</Text>
-        </Pressable>
+        <PillButton palette={palette} label="It ended" accessibilityLabel="My period ended today" disabled={disabled} onPress={onEnd} />
         <Link href="/(app)/log" asChild>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit period dates" style={StyleSheet.flatten([styles.ghost, { borderColor: palette.accent }])}>
-            <Text style={[bloomType.button, { color: palette.accent }]}>Edit dates</Text>
-          </Pressable>
+          <PillButton palette={palette} kind="ghost" label="Edit dates" accessibilityLabel="Edit period dates" />
         </Link>
       </View>
       {feedback}
     </View>;
   }
 
-  return <View style={[styles.quiet, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-    <View style={[styles.icon, { backgroundColor: palette.highlight }]}><Ionicons name="water-outline" size={20} color={palette.accent} /></View>
+  return <Card palette={palette} style={styles.quiet}>
+    <View style={[styles.icon, { backgroundColor: palette.accentSoft }]}><Ionicons name="water-outline" size={20} color={palette.accent} /></View>
     <View style={styles.flex}>
       <Text style={[styles.quietTitle, { color: palette.foreground }]}>Period</Text>
-      <Text style={[bloomType.caption, { color: palette.muted }]}>{state.nextStart ? `Next likely around ${formatShortDate(state.nextStart)}` : "Log it when it starts"}</Text>
+      <Text style={[styles.quietSub, { color: palette.muted }]}>{state.nextStart ? `Next likely around ${formatShortDate(state.nextStart)}` : "Log it when it starts"}</Text>
     </View>
     <Link href="/(app)/log" asChild>
-      <Pressable accessibilityRole="button" accessibilityLabel="Log a period" style={StyleSheet.flatten([styles.mini, { backgroundColor: palette.accent }])}>
-        <Text style={[bloomType.button, { color: palette.onAccent, fontSize: 14 }]}>Log</Text>
-      </Pressable>
+      <PillButton palette={palette} label="Log" accessibilityLabel="Log a period" compact grow={false} />
     </Link>
-    {feedback}
-  </View>;
-}
-
-function Chip({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={`My period started ${label.toLowerCase()}`} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.chip, { opacity: disabled ? 0.55 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-    <Text style={[bloomType.button, styles.chipText]}>{label}</Text>
-  </Pressable>;
+    {done || error || !online ? <View style={styles.fullRow}>{feedback}</View> : null}
+  </Card>;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  row: { flexDirection: "row", gap: 8, marginTop: 4, flexWrap: "wrap" },
-  dueShadow: { borderRadius: 26, shadowColor: "#8E4566", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.22, shadowRadius: 24, elevation: 6 },
-  due: { borderRadius: 26, padding: 18, gap: 8, overflow: "hidden" },
-  dueEyebrow: { color: "rgba(255,255,255,0.82)", letterSpacing: 1.4 },
-  dueTitle: { fontFamily: bloomFonts.display, fontSize: 26, lineHeight: 31, color: "#FFFFFF" },
-  chip: { flexGrow: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.2)", borderWidth: 1, borderColor: "rgba(255,255,255,0.4)" },
-  chipText: { color: "#FFFFFF", fontSize: 14 },
-  card: { borderRadius: 26, borderWidth: 1, padding: 18, gap: 8 },
-  title: { fontFamily: bloomFonts.display, fontSize: 28, lineHeight: 33 },
-  progress: { flexDirection: "row", gap: 5, marginVertical: 4 },
+  row: { flexDirection: "row", gap: 8, marginTop: 14 },
+  dueShadow: { borderRadius: 22, shadowColor: "#8E4566", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.24, shadowRadius: 24, elevation: 6 },
+  due: { borderRadius: 22, padding: 17, overflow: "hidden" },
+  dueTitle: { fontFamily: bloomFonts.display, fontSize: 25, lineHeight: 29, color: "#FFFFFF", marginTop: 5 },
+  ongoing: { borderRadius: 22, borderWidth: 1, padding: 17 },
+  cardTitle: { fontFamily: bloomFonts.display, fontSize: 25, lineHeight: 29, marginTop: 5 },
+  body: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 20, marginTop: 4 },
+  progress: { flexDirection: "row", gap: 5, marginTop: 11 },
   segment: { flex: 1, height: 6, borderRadius: 3 },
-  solid: { flexGrow: 1, minHeight: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
-  ghost: { flexGrow: 1, minHeight: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, borderWidth: 1 },
-  quiet: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, borderRadius: 22, borderWidth: 1, padding: 12, paddingLeft: 14 },
+  quiet: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, paddingVertical: 12, paddingLeft: 14, paddingRight: 12 },
   icon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   quietTitle: { fontFamily: bloomFonts.semibold, fontSize: 15, lineHeight: 20 },
-  mini: { minHeight: 40, borderRadius: 20, paddingHorizontal: 18, alignItems: "center", justifyContent: "center" },
-  feedback: { ...bloomType.caption, width: "100%", marginTop: 4 },
+  quietSub: { fontFamily: bloomFonts.regular, fontSize: 13, lineHeight: 18, marginTop: 1 },
+  fullRow: { width: "100%" },
+  feedback: { fontFamily: bloomFonts.medium, fontSize: 13, lineHeight: 18, marginTop: 8 },
 });

@@ -471,14 +471,16 @@ describe("mobile cycle dashboard", () => {
     const navigator = readFileSync(new URL("../../app/(app)/_layout.tsx", import.meta.url), "utf8");
     expect(navigator).toContain("<SafeAreaView");
     expect(screen).toContain("allowFontScaling");
-    expect(screen).toContain('accessibilityRole="header"');
+    expect(screen).toContain("<Title");
     expect(screen).toContain('accessibilityRole="summary"');
     // Link asChild merges its own style into the child; children keep flattened, static styles.
     for (const file of ["../home/TodayHeader.tsx", "./PeriodCard.tsx"]) {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       for (const child of source.split("asChild>").slice(1)) {
         const style = /style=\{([^}]*)/.exec(child)?.[1] ?? "";
-        expect(style.startsWith("StyleSheet.flatten(") || style.startsWith("styles.")).toBe(true);
+        // Either no style on the child (PillButton) or a flattened, static one.
+        const childTag = child.trimStart().split(/\s/)[0];
+        expect(childTag === "<PillButton" || style.startsWith("StyleSheet.flatten(") || style.startsWith("styles.")).toBe(true);
       }
     }
     expect(sharedScreen).toContain("maxWidth: 560");
