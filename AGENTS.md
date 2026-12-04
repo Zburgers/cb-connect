@@ -214,7 +214,7 @@ Verified on the shared Linux host on 2026-10-27. Check these user-wide installs 
 
 ## Mobile workflow and Convex API boundary
 
-Mobile releases (APK + IPA) are manual: run the **Mobile release** workflow (rehearsal, then publish) per `docs/runbooks/mobile-release.md`. Versions come only from `CB_MOBILE_RELEASE_VERSION` via `apps/mobile/release/version.cjs`; never hand-edit versionCode or build numbers.
+Mobile releases (APK + IPA) are manual: run the **Mobile release** workflow (rehearsal, then publish, which promotes the rehearsal's exact files) per `docs/runbooks/mobile-release.md`. Versions come only from `CB_MOBILE_RELEASE_VERSION` via `apps/mobile/release/version.cjs`; never hand-edit versionCode or build numbers.
 
 Read `docs/plans/2026-10-14-gate-5-mobile-dated-execution.md` before Gate 5 work and use the exact PR/worktree SHA as the qualification identity. The shared host has Node/npm and Android toolchain notes above; switch Node per app, reuse shared download caches, and keep each worktree's `node_modules` and lockfile installs isolated.
 

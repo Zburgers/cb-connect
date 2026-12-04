@@ -1,7 +1,12 @@
 name: Mobile release
+# The run title is how "publish" finds the rehearsal it promotes. Keep the format.
+run-name: Mobile release ${{ inputs.version }} · ${{ inputs.mode }} · ${{ inputs.platforms }}
 
 # Manual only. Run "rehearsal" first (builds, signs and verifies everything,
-# publishes nothing), then the same version with "publish".
+# publishes nothing), then the same version with "publish". Publish promotes
+# the exact files from the latest passing rehearsal of the same commit,
+# version and platforms (re-verified, no rebuild). It builds from scratch only
+# when no such rehearsal exists or its artifacts have expired.
 # Runbook: docs/runbooks/mobile-release.md
 on:
   workflow_dispatch:
@@ -56,6 +61,8 @@ jobs:
       ios_short_version: ${{ steps.plan.outputs.ios_short_version }}
       ios_build_number: ${{ steps.plan.outputs.ios_build_number }}
       previous_tag: ${{ steps.plan.outputs.previous_tag }}
+      # Run whose artifacts get published: a promoted rehearsal, or empty to build here.
+      promote_run_id: ${{ steps.promote.outputs.run_id }}
     steps:
       - name: Only the owner may release, only from main
         env:
@@ -92,22 +99,54 @@ jobs:
             }
             console.log("production ready at " + r.frontend?.commitSha);
           ' "$ready"
+      - name: Find a passing rehearsal to promote
+        id: promote
+        if: inputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT_TITLE: Mobile release ${{ inputs.version }} · rehearsal · ${{ inputs.platforms }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mobile-release.yml/runs?head_sha=$GITHUB_SHA&status=success&event=workflow_dispatch&per_page=100" \
+            --jq '[.workflow_runs[] | select(.display_title == env.WANT_TITLE and .head_branch == "main")] | sort_by(.run_number) | last | .id // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::notice::No passing rehearsal of this commit, version and platforms; publish will build from scratch."
+            exit 0
+          fi
+          live="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")')"
+          need=(android-signed); [ "$PLATFORMS" = android-and-iphone ] && need+=(ios-unsigned)
+          for name in "${need[@]}"; do
+            if [[ " $live " != *" $name "* ]]; then
+              echo "::notice::Rehearsal run $run_id has no live '$name' artifact (expired?); publish will build from scratch."
+              exit 0
+            fi
+          done
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "Promoting rehearsal run $run_id"
       - name: Summary
         env:
           NAME: ${{ steps.plan.outputs.release_name }}
           CODE: ${{ steps.plan.outputs.android_version_code }}
           PREV: ${{ steps.plan.outputs.previous_tag }}
           MODE: ${{ inputs.mode }}
+          PROMOTE: ${{ steps.promote.outputs.run_id }}
         run: |
           {
             echo "### $NAME ($MODE)"
             echo "- Commit: \`$GITHUB_SHA\`"
             echo "- Android versionCode: $CODE (previous release: ${PREV:-none})"
+            if [ -n "$PROMOTE" ]; then
+              echo "- Promoting the files from [rehearsal run $PROMOTE]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$PROMOTE) (no rebuild)"
+            elif [ "$MODE" = publish ]; then
+              echo "- No reusable rehearsal found: building from scratch"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   android-build:
     name: Build Android (unsigned)
     needs: plan
+    if: needs.plan.outputs.promote_run_id == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -223,7 +262,7 @@ jobs:
   ios-build:
     name: Build iPhone (unsigned IPA)
     needs: plan
-    if: inputs.platforms == 'android-and-iphone'
+    if: inputs.platforms == 'android-and-iphone' && needs.plan.outputs.promote_run_id == ''
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -316,13 +355,15 @@ jobs:
     name: Publish GitHub release
     needs: [plan, android-sign, ios-build]
     if: >-
-      always() && inputs.mode == 'publish' &&
-      needs.plan.result == 'success' && needs.android-sign.result == 'success' &&
-      (needs.ios-build.result == 'success' || (inputs.platforms == 'android-only' && needs.ios-build.result == 'skipped'))
+      always() && inputs.mode == 'publish' && needs.plan.result == 'success' &&
+      (needs.plan.outputs.promote_run_id != '' ||
+       (needs.android-sign.result == 'success' &&
+        (needs.ios-build.result == 'success' || (inputs.platforms == 'android-only' && needs.ios-build.result == 'skipped'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.plan.outputs.version }}
@@ -330,12 +371,68 @@ jobs:
       NAME: ${{ needs.plan.outputs.release_name }}
       PRERELEASE: ${{ needs.plan.outputs.prerelease }}
       CODE: ${{ needs.plan.outputs.android_version_code }}
+      ANDROID_NAME: ${{ needs.plan.outputs.android_version_name }}
+      IOS_SHORT: ${{ needs.plan.outputs.ios_short_version }}
+      IOS_BUILD: ${{ needs.plan.outputs.ios_build_number }}
       NOTES: ${{ inputs.notes }}
       PLATFORMS: ${{ inputs.platforms }}
+      # Where the files were built: the promoted rehearsal, or this run.
+      SOURCE_RUN: ${{ needs.plan.outputs.promote_run_id || github.run_id }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ${{ runner.temp }}/artifacts
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/mobile
+            apps/mobile/release
+      - name: Download the signed APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-signed
+          path: ${{ runner.temp }}/artifacts/android-signed
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Download the unsigned IPA
+        if: inputs.platforms == 'android-and-iphone'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ios-unsigned
+          path: ${{ runner.temp }}/artifacts/ios-unsigned
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Re-verify the files about to be published
+        run: |
+          set -euo pipefail
+          a="$RUNNER_TEMP/artifacts"
+          # Same commit as this run, whichever run built them.
+          test "$(cat "$a/android-signed/source-commit.txt")" = "$GITHUB_SHA"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;36.0.0' >/dev/null
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          bash scripts/mobile/verify-android-apk.sh signed "$a/android-signed/cb-connect.apk" "$bt/aapt2" \
+            "$CODE" "$ANDROID_NAME" "$JAVA_HOME_17_X64/bin/java" "$bt/lib/apksigner.jar" \
+            "$(tr -d '[:space:]' < apps/mobile/release/android-signing-cert.sha256)"
+          if [ "$PLATFORMS" = android-and-iphone ]; then
+            test "$(cat "$a/ios-unsigned/source-commit.txt")" = "$GITHUB_SHA"
+            python3 -I - "$a/ios-unsigned/cb-connect-unsigned.ipa" <<'PY'
+          import os, plistlib, re, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              names = ipa.namelist()
+              plists = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]
+              assert len(plists) == 1, f"expected one app Info.plist, found {plists}"
+              app = plists[0].rsplit("/", 1)[0]
+              info = plistlib.loads(ipa.read(plists[0]))
+              want = {
+                  "CFBundleIdentifier": os.environ["IOS_BUNDLE_ID"],
+                  "CFBundleShortVersionString": os.environ["IOS_SHORT"],
+                  "CFBundleVersion": os.environ["IOS_BUILD"],
+              }
+              for key, value in want.items():
+                  assert info.get(key) == value, f"{key}: expected {value}, got {info.get(key)}"
+              assert f"{app}/embedded.mobileprovision" not in names, "IPA must be unsigned"
+              assert b"festive-malamute-715.convex.cloud" in ipa.read(f"{app}/main.jsbundle"), "not the production backend"
+          print("IPA verified:", info["CFBundleIdentifier"], info["CFBundleShortVersionString"], f"({info['CFBundleVersion']})")
+          PY
+          fi
       - name: Assemble release assets
         run: |
           set -euo pipefail
@@ -355,7 +452,7 @@ jobs:
           - **Android:** install \`CB-Connect-Android-$VERSION.apk\`. It installs over earlier CB Connect releases (same signing key, versionCode $CODE). Turn on push in Settings → Push notifications.
           $( [ "$PLATFORMS" = android-and-iphone ] && echo "- **iPhone:** sign \`CB-Connect-iPhone-$VERSION-unsigned.ipa\` with xtool (or SideStore) and your Apple Account, then install. It connects to the live service. For iPhone push, add cb.builtbynaki.tech to your Home Screen from Safari and turn push on in its Settings." )
 
-          Built from \`$GITHUB_SHA\` by [this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Verify downloads with \`SHA256SUMS\`.
+          Built from \`$GITHUB_SHA\` by [workflow run $SOURCE_RUN]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN) and published by [run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Verify downloads with \`SHA256SUMS\`.
           EOF
           sed -i 's/^          //' "$RUNNER_TEMP/notes.md"
       - name: Create a draft, verify uploads, then publish
