@@ -14,7 +14,8 @@ import { api } from "@/convex/_generated/api";
 import { HEARTBEAT_INTERVAL_MS } from "@/lib/presence.mjs";
 import { usePartnerPresence } from "@/lib/usePartnerPresence";
 import { useCycleFactsCapability } from "@/lib/cycleFactsCapability";
-import { getLocalTimeZone } from "@/lib/utils";
+import { getLocalTimeZone, toLocalDateString } from "@/lib/utils";
+import { resolveShellMood } from "@/lib/dashboardMood";
 
 const navItems = [
   { href: "/dashboard",          label: "Home",     icon: Home    },
@@ -93,12 +94,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [me, router]);
 
-  // Derive current phase from pathname (dashboard page sets data-phase on its wrapper)
-  // The SanctuaryShell defaults to follicular, actual phase is set by page
-  const phase = "follicular";
+  // Home follows the real phase and deepens when both partners are online.
+  // Same query and arguments as the dashboard page, so Convex shares one subscription.
+  const onHome = pathname === "/dashboard";
+  const dashboardData = useQuery(
+    api.queries.dashboard.getDashboardData,
+    isAuthenticated && onHome ? { todayDate: toLocalDateString() } : "skip"
+  );
+  const { phase, intensity } = resolveShellMood({ pathname, data: dashboardData, partnerPresent });
 
   return (
-    <SanctuaryShell phase={phase} intensity="medium" showPresenceGlow={partnerPresent}>
+    <SanctuaryShell phase={phase} intensity={intensity} showPresenceGlow={partnerPresent}>
 
       {/* ── Top bar ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 px-4 py-3 bg-white/70 dark:bg-zinc-950/60 backdrop-blur-2xl border-b border-black/[0.04] dark:border-white/[0.06]">

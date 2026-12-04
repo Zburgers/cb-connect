@@ -473,9 +473,14 @@ describe("mobile cycle dashboard", () => {
     expect(screen).toContain("allowFontScaling");
     expect(screen).toContain('accessibilityRole="header"');
     expect(screen).toContain('accessibilityRole="summary"');
-    expect(screen).toContain("StyleSheet.flatten([styles.quickAction");
-    expect(screen).toContain("StyleSheet.flatten([styles.secondaryAction");
-    expect(screen).not.toContain("style={[styles.secondaryAction");
+    // Link asChild merges its own style into the child; children keep flattened, static styles.
+    for (const file of ["../home/TodayHeader.tsx", "./PeriodCard.tsx"]) {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8");
+      for (const child of source.split("asChild>").slice(1)) {
+        const style = /style=\{([^}]*)/.exec(child)?.[1] ?? "";
+        expect(style.startsWith("StyleSheet.flatten(") || style.startsWith("styles.")).toBe(true);
+      }
+    }
     expect(sharedScreen).toContain("maxWidth: 560");
     expect(screen).toContain("useColorScheme");
     expect(screen).not.toMatch(/\bheight:\s*\d/);

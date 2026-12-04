@@ -10,3 +10,7 @@ from the Expo Google Fonts distribution (`expo/google-fonts`,
 `font-packages/dm-sans/` and `font-packages/dm-serif-display/`). Their SIL Open
 Font License texts are included in `fonts/`. The app loads these local files;
 it does not fetch fonts or artwork from the network at runtime.
+
+`mood/glow.png` is a 192×192 white radial alpha gradient generated in-repo
+(no third-party source). The mood background and brand mark tint it at
+runtime with `tintColor`, so one tiny asset serves every phase colour.

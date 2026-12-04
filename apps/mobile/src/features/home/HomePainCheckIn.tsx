@@ -81,8 +81,13 @@ function feelingLabel(score: number): string {
 
 export function HomePainCheckIn({
   dark,
+  variant = "panel",
+  onSaved,
 }: {
   dark: boolean;
+  /** "sheet" drops the card chrome and heading when hosted in the dock's check-in sheet. */
+  variant?: "panel" | "sheet";
+  onSaved?: () => void;
 }): React.JSX.Element {
   const palette = dark ? mobileColors.dark : mobileColors.light;
   const online = useConvexConnectionState().isWebSocketConnected;
@@ -145,6 +150,8 @@ export function HomePainCheckIn({
       timeZone={timeZone}
       sourceDate={sourceDate}
       dateChanged={dateChanged}
+      variant={variant}
+      onSaved={onSaved}
       onDateRollover={(date) => {
         setDraftDate(date);
         setDateChanged(true);
@@ -161,7 +168,11 @@ function PainCheckInForm({
   sourceDate,
   dateChanged,
   onDateRollover,
+  variant,
+  onSaved,
 }: {
+  variant: "panel" | "sheet";
+  onSaved?: () => void;
   currentPain: CurrentPain;
   dark: boolean;
   online: boolean;
@@ -209,6 +220,7 @@ function PainCheckInForm({
     try {
       await savePain(submission.args);
       setSaved(true);
+      onSaved?.();
     } catch {
       setError("Could not save this check-in. Check your connection and try again.");
     } finally {
@@ -216,17 +228,14 @@ function PainCheckInForm({
     }
   }
 
-  return (
-    <BloomPanel palette={palette}
-      style={[
-        styles.card,
-        { backgroundColor: palette.surface, borderColor: palette.outline },
-      ]}
-    >
+  const content = (
+    <>
+      {variant === "panel" ? <>
       <Text style={[styles.eyebrow, { color: palette.muted }]}>Body check-in</Text>
       <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>
         How does today feel?
       </Text>
+      </> : null}
       <Text style={{ color: palette.muted }}>
         Choose the closest feeling first. The number stays here for accuracy, not as the main story.
       </Text>
@@ -356,12 +365,24 @@ function PainCheckInForm({
           {busy ? "Saving…" : saved ? "Check-in saved" : "Save today’s signal"}
         </Text>
       </Pressable>
+    </>
+  );
+  if (variant === "sheet") return <View style={styles.sheetBody}>{content}</View>;
+  return (
+    <BloomPanel palette={palette}
+      style={[
+        styles.card,
+        { backgroundColor: palette.surface, borderColor: palette.outline },
+      ]}
+    >
+      {content}
     </BloomPanel>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 14 },
+  sheetBody: { gap: 14 },
   eyebrow: { ...bloomType.label, fontSize: 12, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase" },
   title: { ...bloomType.heading },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

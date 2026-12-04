@@ -9,6 +9,23 @@ export function getBloomDockGeometry(width: number, fontScale: number, count: nu
   return { largeText, columns, width: dockWidth, itemWidth: Math.max(0, (dockWidth - 14) / columns), itemHeight, height: Math.ceil(count / columns) * itemHeight + 14 };
 }
 
+/** Pill geometry for the Bloom v2 split dock: a tab capsule plus a round action beside it. */
+export const DOCK_HEIGHT = 60;
+export const DOCK_PADDING = 5;
+export const DOCK_GAP = 10;
+
+export function getSplitDockGeometry(width: number, count: number, hasAction: boolean) {
+  const available = Math.max(0, Math.min(440, width - 28));
+  const pillWidth = Math.max(DOCK_HEIGHT, available - (hasAction ? DOCK_HEIGHT + DOCK_GAP : 0));
+  const itemWidth = count > 0 ? (pillWidth - DOCK_PADDING * 2) / count : 0;
+  return { pillWidth, itemWidth, itemHeight: DOCK_HEIGHT - DOCK_PADDING * 2 };
+}
+
+/** How far the selection lens stretches for a move of `distance` items (liquid squash). */
+export function lensStretch(distance: number): number {
+  return 1 + Math.min(0.36, Math.abs(distance) * 0.16);
+}
+
 export function canUseBloomBlur(os: string, version: string | number, reduceTransparency: boolean): boolean {
   if (reduceTransparency) return false;
   return os !== "android" || Number(version) >= 31;

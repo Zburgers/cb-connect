@@ -12,6 +12,7 @@ vi.mock("react", async (original) => ({
   useState: () => [runtime.states[runtime.cursor++], vi.fn()],
   useRef: (current: unknown) => ({ current }),
   useEffect: (effect: () => unknown) => { runtime.effects.push(effect); },
+  useCallback: <T,>(fn: T) => fn,
 }));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", Pressable: "Pressable", ScrollView: "ScrollView", KeyboardAvoidingView: "KeyboardAvoidingView", ActivityIndicator: "ActivityIndicator", AppState: {},
@@ -19,13 +20,24 @@ vi.mock("react-native", () => ({
   Platform: { get OS() { return runtime.os; }, get Version() { return runtime.version; } },
   useWindowDimensions: () => ({ width: runtime.width, height: 800, fontScale: runtime.scale }),
   StyleSheet: { create: <T,>(s: T) => s, absoluteFill: { position: "absolute", inset: 0 }, hairlineWidth: 1, flatten: (s: object[]) => Object.assign({}, ...s) },
-  Animated: { View: "AnimatedView", ValueXY: class {
-    value: unknown;
-    constructor(value: unknown) { this.value = value; }
-    stopAnimation() {}
-    setValue(value: unknown) { this.value = value; }
-    getTranslateTransform() { return [{ translate: this.value }]; }
-  }, spring: (...args: unknown[]) => { runtime.spring(...args); return { start: vi.fn(), stop: vi.fn() }; } },
+  Animated: (() => {
+    const handle = () => ({ start: vi.fn(), stop: vi.fn() });
+    class Value {
+      value: number;
+      constructor(value: number) { this.value = value; }
+      stopAnimation() {}
+      setValue(value: number) { this.value = value; }
+      interpolate(config: unknown) { return { interpolate: config }; }
+    }
+    return {
+      View: "AnimatedView", Image: "AnimatedImage", Value,
+      spring: (...args: unknown[]) => { runtime.spring(...args); return handle(); },
+      timing: () => handle(), parallel: () => handle(), sequence: () => handle(), loop: () => handle(),
+      multiply: (a: unknown, b: unknown) => ({ multiply: [a, b] }), add: (a: unknown, b: unknown) => ({ add: [a, b] }),
+    };
+  })(),
+  Easing: { inOut: () => undefined, out: () => undefined, sin: undefined, exp: undefined },
+  LayoutAnimation: { configureNext: vi.fn(), create: () => ({}), Types: {}, Properties: {} },
   Keyboard: { isVisible: () => false, addListener: () => ({ remove() {} }) },
   AccessibilityInfo: { isReduceMotionEnabled: async () => false, isReduceTransparencyEnabled: async () => false, addEventListener: () => ({ remove() {} }) },
 }));
@@ -37,13 +49,16 @@ vi.mock("@expo/vector-icons/Ionicons", () => ({ default: "Icon" }));
 vi.mock("convex/react", () => ({ useQuery: vi.fn(), useMutation: vi.fn() }));
 vi.mock("../features/home/HomeNudges", () => ({ HomeNudges: "HomeNudges" }));
 vi.mock("../features/home/HomeSupport", () => ({ HomeSupport: "HomeSupport" }));
+vi.mock("./MoodBackground", () => ({ MoodBackground: "MoodBackground" }));
+vi.mock("../features/cycle/PeriodCard", () => ({ PeriodCard: "PeriodCard" }));
 vi.mock("./BloomPhaseArtwork", async (original) => ({ ...await original<typeof import("./BloomPhaseArtwork")>(), BloomPhaseArtwork: "PhaseArtwork" }));
 
 import { BloomTabBar, BloomTabLayout } from "./BloomTabBar";
 import { BloomScreen } from "./BloomScreen";
 import { BloomText } from "./BloomText";
 import { mobileColors } from "../theme/tokens";
-import { getBloomDockGeometry, isBloomDockRoute } from "./bloomDockModel";
+import { getBloomDockGeometry, getSplitDockGeometry, isBloomDockRoute, lensStretch } from "./bloomDockModel";
+import { nextDockMinimized } from "./dockContext";
 import { CycleCardView, CycleDashboardView } from "../features/cycle/CycleDashboard";
 import type { CycleDashboardData } from "../features/cycle/CycleDashboardModel";
 
@@ -59,22 +74,25 @@ function elements(node: React.ReactNode): Element[] {
 function text(node: React.ReactNode): string {
   return React.Children.toArray(node).map((child) => React.isValidElement(child) ? text((child as Element).props.children) : String(child)).join(" ");
 }
-function fixture(names = ["index", "log", "chat", "partner", "settings", "notifications", "status"], selected = "index", prevented = false) {
+const DOCK = ["index", "log", "chat", "settings"];
+const TITLES: Record<string, string> = { index: "Today", log: "Cycle", chat: "Us", partner: "Us", settings: "You" };
+function fixture({ names = ["index", "log", "chat", "partner", "settings", "notifications", "status"], dockRoutes = DOCK, selected = "index", prevented = false, action = null as null | { label: string; icon: React.ReactNode; onPress: () => void } } = {}) {
   const routes = names.map((name) => ({ key: name + "-key", name }));
   const navigation = { emit: vi.fn(() => ({ defaultPrevented: prevented })), navigate: vi.fn() };
-  const props = { state: { index: names.indexOf(selected), routes }, descriptors: Object.fromEntries(routes.map((route) => [route.key, { options: { title: route.name === "index" ? "Home" : route.name } }])), navigation, dark: false, palette: mobileColors.light, blurTarget: { current: null } };
+  const props = { state: { index: names.indexOf(selected), routes }, descriptors: Object.fromEntries(routes.map((route) => [route.key, { options: { title: TITLES[route.name] ?? route.name } }])), navigation, dark: false, palette: mobileColors.light, blurTarget: { current: null }, dockRoutes, action };
   return { props: props as unknown as React.ComponentProps<typeof BloomTabBar>, navigation };
 }
+const tabsOf = (node: React.ReactNode) => elements(node).filter((el) => el.props.accessibilityRole === "tab");
 beforeEach(() => {
   runtime.scale = 1; runtime.width = 390; runtime.os = "android"; runtime.version = 37; runtime.access = "primary";
   runtime.states = [false, false, false]; runtime.cursor = 0; runtime.effects = []; runtime.spring.mockClear();
 });
 
-describe("Bloom dock navigation and materials", () => {
-  it("shows guarded destinations without hidden status/inbox tabs and emits cancellable native tab events", () => {
+describe("Bloom v2 glass dock", () => {
+  it("shows Today · Cycle · Us · You in order, hides inbox/status and emits cancellable native tab events", () => {
     const { props, navigation } = fixture();
-    const tabs = elements(BloomTabBar(props)).filter((el) => el.props.accessibilityRole === "tab");
-    expect(tabs.map((el) => el.props.accessibilityLabel)).toEqual(["Home", "log", "chat", "partner", "settings"]);
+    const tabs = tabsOf(BloomTabBar(props));
+    expect(tabs.map((el) => el.props.accessibilityLabel)).toEqual(["Today", "Cycle", "Us", "You"]);
     tabs[0].props.onPress();
     expect(navigation.navigate).not.toHaveBeenCalled();
     tabs[1].props.onPress();
@@ -83,21 +101,21 @@ describe("Bloom dock navigation and materials", () => {
     tabs[1].props.onLongPress();
     expect(navigation.emit).toHaveBeenLastCalledWith({ type: "tabLongPress", target: "log-key" });
   });
-  it("respects prevented presses and the actual guarded route set", () => {
-    const { props, navigation } = fixture(["index", "log", "partner", "settings"], "index", true);
-    const tabs = elements(BloomTabBar(props)).filter((el) => el.props.accessibilityRole === "tab");
-    expect(tabs).toHaveLength(4);
-    expect(tabs.map((el) => el.props.accessibilityLabel)).not.toContain("chat");
-    tabs[1].props.onPress();
+  it("respects prevented presses and maps Us to partner when chat is not available", () => {
+    const { props, navigation } = fixture({ names: ["index", "log", "partner", "settings"], dockRoutes: ["index", "log", "partner", "settings"], prevented: true });
+    const tabs = tabsOf(BloomTabBar(props));
+    expect(tabs.map((el) => el.props.accessibilityLabel)).toEqual(["Today", "Cycle", "Us", "You"]);
+    tabs[2].props.onPress();
+    expect(navigation.emit).toHaveBeenLastCalledWith({ type: "tabPress", target: "partner-key", canPreventDefault: true });
     expect(navigation.navigate).not.toHaveBeenCalled();
   });
-  it.each([1, 2, 3])("gives scene controls and the dock separate layout space at font scale %s", (scale) => {
-    runtime.scale = scale;
+  it("puts the mood background behind the blur target and keeps scene and dock in separate rows", () => {
     const { props } = fixture();
     const tree = BloomTabLayout({ ...props, children: <ViewFixture />, showDock: true }) as Element;
     const [background, scene, dock] = React.Children.toArray(tree.props.children) as Element[];
     expect(background.type).toBe("BlurTargetView");
     expect(background.props.pointerEvents).toBe("none");
+    expect((background.props.children as Element).type).toBe("MoodBackground");
     expect(scene.props.style[0]).toMatchObject({ flex: 1, overflow: "hidden" });
     expect(dock.type).toBe(BloomTabBar);
     expect(dock.props.blurTarget).toBe(background.props.ref);
@@ -108,25 +126,25 @@ describe("Bloom dock navigation and materials", () => {
     runtime.cursor = 0;
     expect(elements(BloomTabLayout({ ...props, children: <ViewFixture />, showDock: false })).some((el) => el.props.testID === "bloom-glass-dock")).toBe(false);
     runtime.cursor = 0;
-    runtime.states[0] = true;
+    runtime.states[0] = true; // keyboard visible
     expect(elements(BloomTabLayout({ ...props, children: <ViewFixture />, showDock: true })).some((el) => el.props.testID === "bloom-glass-dock")).toBe(false);
   });
-  it("uses a translucent native blur and native-driver spring in normal mode", () => {
+  it("uses real native blur with a translucent tint, and a native-driver spring + stretch for the lens", () => {
     const tree = elements(BloomTabBar(fixture().props));
-    expect(tree.find((el) => el.type === "BlurView")?.props.blurTarget).toBeDefined();
-    expect(tree.find((el) => el.type === "BlurView")?.props.blurMethod).toBe("dimezisBlurViewSdk31Plus");
-    expect(mobileColors.light.dockTint).toContain("0.18");
-    expect(mobileColors.dark.dockTint).toContain("0.18");
+    const blur = tree.find((el) => el.type === "BlurView");
+    expect(blur?.props.blurTarget).toBeDefined();
+    expect(blur?.props.blurMethod).toBe("dimezisBlurViewSdk31Plus");
+    expect(tree.some((el) => el.props.testID === "bloom-dock-lens")).toBe(true);
     runtime.effects.at(-1)!();
-    expect(runtime.spring.mock.calls[0][1]).toMatchObject({ useNativeDriver: true, damping: 28 });
+    expect(runtime.spring.mock.calls[0][1]).toMatchObject({ useNativeDriver: true });
+    expect(runtime.spring.mock.calls.every((call) => (call[1] as { useNativeDriver: boolean }).useNativeDriver)).toBe(true);
   });
-  it.each(["older Android", "reduced transparency"])("uses a solid fallback for %s", (reason) => {
+  it.each(["older Android", "reduced transparency"])("uses a solid surface instead of blur for %s", (reason) => {
     if (reason === "older Android") runtime.version = 30;
     else runtime.states[1] = true;
     const tree = elements(BloomTabBar(fixture().props));
     expect(tree.some((el) => el.type === "BlurView")).toBe(false);
-    const dock = tree.find((el) => el.props.testID === "bloom-glass-dock")!;
-    expect(dock.props.style.at(-1).backgroundColor).toBe(mobileColors.light.surface);
+    expect(tree.some((el) => [el.props.style].flat(3).some((style) => style?.backgroundColor === mobileColors.light.surface))).toBe(true);
   });
   it("does not animate under reduced motion or cover a visible keyboard", () => {
     runtime.states[0] = true;
@@ -135,32 +153,58 @@ describe("Bloom dock navigation and materials", () => {
     runtime.cursor = 0;
     expect(BloomTabBar({ ...fixture().props, keyboardVisible: true })).toBeNull();
   });
-  it.each([320, 390, 430])("preserves minimum tab targets at width %s and all qualified font scales", (width) => {
-    for (const scale of [1, 1.3, 2, 3]) {
-      const dock = getBloomDockGeometry(width, scale, 5);
-      expect(dock.itemWidth).toBeGreaterThanOrEqual(48);
-    }
+  it("shrinks to the current tab while reading and expands when that tab is pressed", () => {
+    const onExpand = vi.fn();
+    const tabs = tabsOf(BloomTabBar({ ...fixture({ selected: "log" }).props, minimized: true, onExpand }));
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0].props.accessibilityLabel).toBe("Cycle");
+    expect(tabs[0].props.accessibilityState).toEqual({ selected: true });
+    tabs[0].props.onPress();
+    expect(onExpand).toHaveBeenCalled();
+    expect(nextDockMinimized(false, 100, 140)).toBe(true);
+    expect(nextDockMinimized(true, 300, 280)).toBe(false);
+    expect(nextDockMinimized(true, 60, 30)).toBe(false);
+    expect(nextDockMinimized(false, 100, 103)).toBe(false);
+  });
+  it("renders the round action beside the capsule with its own label", () => {
+    const onPress = vi.fn();
+    const tree = elements(BloomTabBar(fixture({ action: { label: "Check in", icon: "♥", onPress } }).props));
+    const action = tree.find((el) => el.props.testID === "bloom-dock-action")!;
+    expect(action.props.accessibilityLabel).toBe("Check in");
+    action.props.onPress();
+    expect(onPress).toHaveBeenCalled();
+  });
+  it.each([320, 390, 430])("keeps every tab target at least 48 wide at width %s", (width) => {
+    expect(getSplitDockGeometry(width, 4, true).itemWidth).toBeGreaterThanOrEqual(48);
+    for (const scale of [1, 1.3, 2, 3]) expect(getBloomDockGeometry(width, scale, 4).itemWidth).toBeGreaterThanOrEqual(48);
     expect(isBloomDockRoute("notifications")).toBe(false);
     expect(isBloomDockRoute("status")).toBe(false);
+    expect(lensStretch(0)).toBe(1);
+    expect(lensStretch(3)).toBeGreaterThan(lensStretch(1));
+    expect(lensStretch(10)).toBeLessThanOrEqual(1.36);
   });
-  it("keeps all enlarged labels and selected state rather than clipping them", () => {
+  it("keeps enlarged labels unclipped with selected state at large font scales", () => {
     runtime.scale = 2;
-    const tree = elements(BloomTabBar(fixture(undefined, "settings").props));
+    const tree = elements(BloomTabBar(fixture({ selected: "settings" }).props));
     const tabs = tree.filter((el) => el.props.accessibilityRole === "tab");
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(4);
     expect(tabs.at(-1)!.props.accessibilityState).toEqual({ selected: true });
     expect(tree.filter((el) => el.type === "Text").every((el) => el.props.allowFontScaling && !el.props.numberOfLines)).toBe(true);
     const screen = elements(BloomScreen({ palette: mobileColors.light, title: "Settings", children: "Last action" }));
-    expect(screen.find((el) => el.type === "ScrollView")!.props.contentContainerStyle[0].paddingBottom).toBe(24);
+    expect(screen.find((el) => el.type === "ScrollView")!.props.contentContainerStyle[0].paddingBottom).toBe(28);
   });
-  it.each([[1, 1, 5], [2, 3, 2]])("keeps declared dock rows at fractional Pixel 7 width and font scale %s", (scale, rowCount, firstRowCount) => {
+  it.each([[1, 4], [2, 2]])("lays tabs out in nowrap rows at fractional Pixel 7 width, font scale %s", (scale, perRow) => {
     runtime.width = 411.428571;
     runtime.scale = scale;
     const tablist = elements(BloomTabBar(fixture().props)).find((el) => el.props.accessibilityRole === "tablist")!;
-    const rows = React.Children.toArray(tablist.props.children) as Element[];
-    expect(rows).toHaveLength(rowCount);
-    expect(React.Children.count(rows[0].props.children)).toBe(firstRowCount);
-    expect(rows.every((row) => row.props.style.flexWrap === "nowrap")).toBe(true);
+    if (scale === 1) {
+      expect(tablist.props.style.flexWrap).toBe("nowrap");
+      expect(React.Children.count(tablist.props.children)).toBe(perRow);
+    } else {
+      const rows = React.Children.toArray(tablist.props.children) as Element[];
+      expect(rows.every((row) => row.props.style.flexWrap === "nowrap")).toBe(true);
+      expect(React.Children.count(rows[0].props.children)).toBe(perRow);
+    }
   });
 });
 
@@ -178,9 +222,11 @@ describe("Bloom Home presentation", () => {
   it.each(["primary", "partner", "unlinked_primary"])("keeps existing role destinations for %s", (access) => {
     runtime.access = access;
     const nodes = elements(CycleDashboardView({ model: { role: access === "partner" ? "partner" : "primary", state: null, prediction: null, message: "Cycle details are not available yet." }, data: emptyData, palette: mobileColors.light }));
-    const labels = nodes.map((el) => el.props.accessibilityLabel).filter(Boolean);
-    expect(labels.includes("Open private chat")).toBe(access !== "unlinked_primary");
-    expect(labels.includes("Invite a partner (optional)")).toBe(access === "unlinked_primary");
+    const labels = nodes.map((el) => el.props.accessibilityLabel).filter(Boolean) as string[];
+    // Bloom v2: the header avatars open Us (chat) for a couple, or the optional invite.
+    expect(labels.some((label) => label.endsWith("Open Us."))).toBe(access !== "unlinked_primary");
+    expect(labels.includes("Invite a partner, optional")).toBe(access === "unlinked_primary");
+    expect(labels.includes("Open inbox")).toBe(true);
     expect(nodes.some((el) => el.type === "Text" && text(el.props.children).includes("Cycle details are not available yet."))).toBe(true);
   });
   it("keeps native font scaling on the shared text primitive", () => {

@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CB Connect · Premium UI pass · mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #FAF5F0; --paper-2: #F3EAE2; --card: #FFFDFB; --rule: #EADFD6;
+    --ink: #1B1C2E; --ink-2: #565769; --ink-3: #8C8D9C;
+    --accent: #B8442F; --accent-soft: #F7E1DA; --on-accent: #FFF8F5;
+    --men: #D2553F; --fol: #6E8B6A; --ovu: #D99A3E; --lut: #8C76B8;
+    --sage-soft: #E6EDE2;
+    --serif: 'DM Serif Display', 'Iowan Old Style', Georgia, serif;
+    --sans: 'DM Sans', 'Avenir Next', system-ui, sans-serif;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --shadow-1: 0 1px 2px rgba(40, 24, 16, .05), 0 4px 16px rgba(40, 24, 16, .05);
+    --shadow-2: 0 2px 4px rgba(40, 24, 16, .06), 0 18px 44px rgba(40, 24, 16, .10);
+  }
+  .dark {
+    --paper: #12131F; --paper-2: #191A29; --card: #1E1F2F; --rule: #2D2E40;
+    --ink: #F4ECE6; --ink-2: #BDB4B2; --ink-3: #85808A;
+    --accent: #FF9F8C; --accent-soft: #3A2830; --on-accent: #1B1C2E; --sage-soft: #243026;
+    --shadow-1: 0 1px 2px rgba(0,0,0,.3); --shadow-2: 0 18px 44px rgba(0,0,0,.45);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--sans); background: #EDE6E0; color: #1B1C2E; -webkit-font-smoothing: antialiased; }
+  .board { max-width: 1360px; margin: 0 auto; padding: 56px 32px 96px; }
+  h1.board-title { font-family: var(--serif); font-weight: 400; font-size: 56px; line-height: 1.02; letter-spacing: -.01em; }
+  .lede { max-width: 760px; margin-top: 16px; font-size: 17px; line-height: 1.6; color: #565769; }
+  .read { margin-top: 20px; display: inline-block; padding: 10px 14px; border-radius: 12px; background: #fff; font-size: 14px; color: #565769; box-shadow: var(--shadow-1); }
+  .read b { color: #1B1C2E; }
+  .principles { margin-top: 28px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .principles div { background: #fff; border-radius: 16px; padding: 16px; box-shadow: var(--shadow-1); font-size: 13.5px; line-height: 1.5; color: #565769; }
+  .principles b { display: block; color: #1B1C2E; font-size: 15px; margin-bottom: 4px; }
+  section.sec { margin-top: 88px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px; }
+  .sec-num { font: 600 13px var(--sans); color: var(--accent); letter-spacing: .12em; }
+  .sec-head h2 { font-family: var(--serif); font-weight: 400; font-size: 36px; }
+  .sec-sub { color: #565769; font-size: 15px; line-height: 1.6; max-width: 820px; margin-bottom: 28px; }
+  .notes { margin-top: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .notes div { font-size: 13.5px; line-height: 1.55; color: #565769; border-top: 2px solid #1B1C2E; padding-top: 10px; }
+  .notes b { color: #1B1C2E; }
+
+  /* ---------- shared atoms ---------- */
+  .eyebrow { font: 600 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  .serif { font-family: var(--serif); font-weight: 400; }
+  .card { background: var(--card); border-radius: 22px; box-shadow: var(--shadow-1); border: 1px solid var(--rule); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); font: 500 13px var(--sans); cursor: pointer; transition: transform .18s var(--ease), background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease); user-select: none; }
+  .chip:active { transform: scale(.96); }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; border-radius: 14px; font: 600 15px var(--sans); border: 0; cursor: pointer; transition: transform .18s var(--ease); }
+  .btn:active { transform: scale(.97); }
+  .btn-ink { background: var(--ink); color: var(--paper); }
+  .btn-accent { background: var(--accent); color: var(--on-accent); }
+  .btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--rule); }
+  .live { position: relative; width: 10px; height: 10px; border-radius: 50%; background: #3E9B5C; box-shadow: 0 0 0 3px var(--card); }
+  .live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #3E9B5C; animation: ping 2.4s var(--ease) infinite; }
+  @keyframes ping { 0% { transform: scale(1); opacity: .5 } 70%, 100% { transform: scale(2.6); opacity: 0 } }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 600 14px var(--sans); color: #fff; flex-shrink: 0; }
+  .av-a { background: linear-gradient(135deg, #D2553F, #E08A5E); }
+  .av-b { background: linear-gradient(135deg, #5E6FA8, #8C76B8); }
+  .pair { display: flex; }
+  .pair .avatar { box-shadow: 0 0 0 2px var(--card); }
+  .pair .avatar + .avatar { margin-left: -10px; }
+  svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .mark { width: 28px; height: 20px; position: relative; flex-shrink: 0; }
+  .mark::before, .mark::after { content: ""; position: absolute; top: 0; width: 20px; height: 20px; border-radius: 50%; }
+  .mark::before { left: 0; background: var(--men); }
+  .mark::after { right: 0; background: var(--lut); mix-blend-mode: multiply; }
+  .dark .mark::after { mix-blend-mode: screen; }
+  .ring-draw circle.seg { transition: stroke-dashoffset 900ms var(--ease); }
+
+  /* ---------- web frame ---------- */
+  .browser { border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px rgba(40, 24, 16, .18); background: var(--paper); }
+  .chrome { height: 38px; background: #E4DBD3; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+  .chrome i { width: 11px; height: 11px; border-radius: 50%; background: #CDBFB4; }
+  .chrome span { margin-left: 16px; height: 22px; flex: 0 1 420px; border-radius: 7px; background: #F3ECE6; font-size: 12px; color: #8C8D9C; display: flex; align-items: center; padding-left: 12px; }
+  .web { display: grid; grid-template-columns: 232px 1fr; min-height: 760px; color: var(--ink); background: var(--paper); }
+  .rail { position: relative; border-right: 1px solid var(--rule); padding: 22px 16px; display: flex; flex-direction: column; gap: 4px; background: var(--paper-2); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 24px; font-family: var(--serif); font-size: 22px; }
+  .nav-item { position: relative; display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 12px; color: var(--ink-2); font: 500 14.5px var(--sans); cursor: pointer; transition: color .2s var(--ease); }
+  .nav-item:hover { color: var(--ink); }
+  .nav-item.on { color: var(--ink); }
+  .nav-pill { position: absolute; left: 16px; right: 16px; height: 42px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow-1); border: 1px solid var(--rule); transition: transform .42s var(--ease); }
+  .nav-item > * { position: relative; }
+  .badge { margin-left: auto; min-width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 700 11px var(--sans); display: grid; place-items: center; padding: 0 6px; }
+  .rail-foot { margin-top: auto; }
+  .presence { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--rule); font-size: 13px; }
+  .presence small { display: block; color: var(--ink-3); font-size: 12px; }
+  .main { padding: 28px 36px 36px; }
+  .topline { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+  .topline h1 { font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.05; margin-top: 6px; }
+  .topline p { margin-top: 8px; color: var(--ink-2); font-size: 15px; }
+  .grid-web { margin-top: 28px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+  .ring-card { padding: 26px; display: grid; grid-template-columns: 260px 1fr; gap: 26px; align-items: center; grid-row: span 2; }
+  .legend { display: grid; gap: 12px; }
+  .legend-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); }
+  .legend-row b { color: var(--ink); font-weight: 600; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .forecast { margin-top: 8px; padding: 14px; border-radius: 16px; background: var(--accent-soft); font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+  .forecast b { display: block; font-size: 15px; }
+  .pad { padding: 22px; }
+  .card h3 { font: 600 16px var(--sans); }
+  .card .sub { color: var(--ink-2); font-size: 13.5px; margin-top: 4px; line-height: 1.5; }
+  .feel { margin-top: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .feel button { height: 64px; border-radius: 14px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: 600 13.5px var(--sans); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; transition: transform .18s var(--ease), background .2s var(--ease), border-color .2s var(--ease); }
+  .feel button:active { transform: scale(.96); }
+  .feel button .bar { width: 22px; height: 4px; border-radius: 2px; background: var(--rule); position: relative; overflow: hidden; }
+  .feel button .bar::after { content: ""; position: absolute; inset: 0; width: var(--w); background: var(--men); border-radius: 2px; }
+  .feel button.on { background: var(--card); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .tags { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .strip { grid-column: 1 / -1; padding: 20px 22px; }
+  .days { margin-top: 14px; display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; }
+  .day { height: 62px; border-radius: 12px; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--ink-3); border: 1px solid transparent; }
+  .day b { font: 600 15px var(--sans); color: var(--ink); }
+  .day.today { border-color: var(--ink); background: var(--card); }
+  .day.pred { background: repeating-linear-gradient(135deg, var(--accent-soft) 0 5px, transparent 5px 10px); }
+  .day i { width: 18px; height: 3px; border-radius: 2px; }
+  .partner-row { display: flex; align-items: center; gap: 12px; }
+  .share-line { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .share { font-size: 12.5px; padding: 6px 10px; border-radius: 8px; background: var(--paper); color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
+  .share.yes { background: var(--sage-soft); color: var(--ink); }
+  .nudges { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .tip { background: var(--sage-soft); border-color: transparent; }
+
+  /* ---------- sign-in web ---------- */
+  .signin-web { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 620px; background: var(--paper); color: var(--ink); }
+  .si-art { position: relative; overflow: hidden; background: #1B1C2E; color: #F4ECE6; padding: 44px; display: flex; flex-direction: column; justify-content: space-between; }
+  .si-art .glow { position: absolute; width: 520px; height: 520px; right: -140px; top: 60px; border-radius: 50%; background: radial-gradient(circle at 35% 40%, #D2553F 0%, rgba(210, 85, 63, .0) 62%), radial-gradient(circle at 70% 65%, #8C76B8 0%, rgba(140, 118, 184, 0) 60%); opacity: .85; }
+  .si-art h2 { position: relative; font-family: var(--serif); font-weight: 400; font-size: 60px; line-height: 1; max-width: 460px; }
+  .si-art p { position: relative; margin-top: 18px; max-width: 400px; color: #BDB4B2; font-size: 16px; line-height: 1.6; }
+  .si-art .brand { color: #F4ECE6; position: relative; padding: 0; }
+  .si-art .brand .mark::after { mix-blend-mode: screen; }
+  .si-trust { position: relative; display: flex; gap: 22px; font-size: 13px; color: #BDB4B2; }
+  .si-trust span { display: flex; align-items: center; gap: 8px; }
+  .si-form { display: grid; place-items: center; padding: 40px; }
+  .si-box { width: 100%; max-width: 380px; }
+  .si-box h3 { font-family: var(--serif); font-weight: 400; font-size: 34px; }
+  .si-box .sub { color: var(--ink-2); margin-top: 6px; font-size: 15px; }
+  .oauth { margin-top: 26px; display: grid; gap: 10px; }
+  .oauth .btn { width: 100%; justify-content: center; }
+  .or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 12px; margin: 18px 0; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+  .field { height: 50px; border-radius: 14px; border: 1px solid var(--rule); background: var(--card); padding: 0 16px; display: flex; align-items: center; font-size: 15px; color: var(--ink-3); }
+  .field.focus { border-color: var(--ink); box-shadow: 0 0 0 4px rgba(27, 28, 46, .08); color: var(--ink); }
+  .fine { margin-top: 16px; font-size: 13px; color: var(--ink-2); text-align: center; }
+  .fine a { color: var(--accent); font-weight: 600; text-decoration: none; }
+
+  /* ---------- phones ---------- */
+  .phones { display: flex; flex-wrap: wrap; gap: 36px 28px; }
+  .phone-wrap { display: flex; flex-direction: column; gap: 12px; }
+  .phone-cap { font-size: 13.5px; color: #565769; max-width: 340px; line-height: 1.5; }
+  .phone-cap b { display: block; color: #1B1C2E; font-size: 15px; margin-bottom: 2px; }
+  .phone { width: 340px; height: 736px; border-radius: 46px; background: #0d0d12; padding: 9px; box-shadow: 0 30px 70px rgba(40, 24, 16, .22); flex-shrink: 0; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; }
+  .status { height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0; font: 600 13px var(--sans); flex-shrink: 0; }
+  .status .island { width: 92px; height: 26px; border-radius: 14px; background: #0d0d12; }
+  .scroll { flex: 1; overflow: hidden; padding: 6px 18px 120px; }
+  .appbar { display: flex; align-items: center; justify-content: space-between; height: 48px; }
+  .iconbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1px solid var(--rule); position: relative; color: var(--ink); }
+  .iconbtn .pip { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--card); }
+  .ph-h1 { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.08; margin-top: 10px; }
+  .ph-sub { color: var(--ink-2); font-size: 14px; margin-top: 6px; }
+  .ring-hero { margin: 14px auto 0; width: 230px; height: 230px; position: relative; }
+  .ring-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring-center .n { font-family: var(--serif); font-size: 52px; line-height: 1; }
+  .ring-center .l { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+  .pill-note { margin: 10px auto 0; display: flex; width: max-content; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--accent-soft); font-size: 12.5px; font-weight: 500; }
+  .m-card { margin-top: 14px; padding: 16px; }
+  .m-card h3 { font-size: 15px; }
+  .feel.m button { height: 58px; font-size: 12.5px; }
+  .p-strip { display: flex; align-items: center; gap: 10px; }
+  .p-strip .txt { flex: 1; font-size: 13.5px; line-height: 1.35; }
+  .p-strip small { color: var(--ink-3); font-size: 12px; display: block; }
+  .mini-nudges { display: flex; gap: 6px; margin-top: 12px; overflow: hidden; }
+  .mini-nudges .chip { height: 32px; font-size: 12.5px; padding: 0 12px; white-space: nowrap; }
+
+  /* recommended dock: solid split dock */
+  .dock { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; align-items: center; }
+  .dock-pill { position: relative; flex: 1; height: 62px; border-radius: 31px; background: var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; box-shadow: 0 10px 30px rgba(27, 28, 46, .28); }
+  .dark .dock-pill { background: #F4ECE6; }
+  .dock-sel { position: absolute; top: 6px; left: 6px; height: 50px; width: calc((100% - 12px) / 4); border-radius: 25px; background: rgba(255, 255, 255, .13); transition: transform .45s var(--ease); }
+  .dark .dock-sel { background: rgba(27, 28, 46, .10); }
+  .dock-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: rgba(250, 245, 240, .55); font: 600 10.5px var(--sans); cursor: pointer; transition: color .3s var(--ease); }
+  .dark .dock-tab { color: rgba(27, 28, 46, .5); }
+  .dock-tab.on { color: #FAF5F0; }
+  .dark .dock-tab.on { color: #1B1C2E; }
+  .dock-tab svg.i { width: 21px; height: 21px; }
+  .dock-fab { width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: 0 10px 26px rgba(184, 68, 47, .38); cursor: pointer; transition: transform .2s var(--ease); flex-shrink: 0; }
+  .dock-fab:active { transform: scale(.92); }
+  .dock-fab svg.i { width: 26px; height: 26px; stroke-width: 2.2; }
+  .home-ind { position: absolute; bottom: 7px; left: 50%; width: 120px; height: 4px; margin-left: -60px; border-radius: 2px; background: var(--ink); opacity: .85; }
+
+  /* sign in phone */
+  .si-phone { background: #1B1C2E; color: #F4ECE6; }
+  .si-phone .status { color: #F4ECE6; }
+  .si-phone .glow { position: absolute; width: 420px; height: 420px; left: -40px; top: 40px; border-radius: 50%; background: radial-gradient(circle at 38% 40%, rgba(210, 85, 63, .95) 0%, rgba(210, 85, 63, 0) 58%), radial-gradient(circle at 66% 62%, rgba(140, 118, 184, .9) 0%, rgba(140, 118, 184, 0) 58%); }
+  .orbit { position: absolute; top: 150px; left: 50%; width: 180px; height: 120px; margin-left: -90px; }
+  .orbit span { position: absolute; top: 0; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid rgba(244, 236, 230, .75); animation: meet 1.6s var(--ease) both; }
+  .orbit span:first-child { left: 0; --from: -40px; }
+  .orbit span:last-child { right: 0; --from: 40px; }
+  @keyframes meet { from { transform: translateX(var(--from)); opacity: 0 } to { transform: none; opacity: 1 } }
+  .si-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 24px 40px; }
+  .si-bottom h2 { font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1; }
+  .si-bottom p { color: #BDB4B2; margin-top: 12px; font-size: 15px; line-height: 1.5; }
+  .si-bottom .btn { width: 100%; margin-top: 10px; }
+  .si-bottom .btn-light { background: #F4ECE6; color: #1B1C2E; margin-top: 26px; }
+  .si-bottom .btn-line { background: transparent; color: #F4ECE6; border: 1px solid rgba(244, 236, 230, .25); }
+  .si-bottom .fine { color: #85808A; font-size: 12px; display: flex; gap: 6px; justify-content: center; align-items: center; }
+
+  /* calendar */
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--paper-2); font: 600 12.5px var(--sans); }
+  .seg span { padding: 7px 12px; border-radius: 9px; color: var(--ink-2); }
+  .seg span.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow-1); }
+  .cal { margin-top: 12px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 0; text-align: center; }
+  .cal .w { font-size: 11px; color: var(--ink-3); font-weight: 600; padding-bottom: 6px; }
+  .cal .c { height: 38px; display: grid; place-items: center; font-size: 13.5px; font-variant-numeric: tabular-nums; position: relative; }
+  .cal .c.mut { color: var(--ink-3); opacity: .5; }
+  .cal .c.per { background: var(--men); color: #fff; }
+  .cal .c.per.s { border-radius: 19px 0 0 19px; } .cal .c.per.e { border-radius: 0 19px 19px 0; }
+  .cal .c.pr { background: repeating-linear-gradient(135deg, var(--accent-soft) 0 4px, transparent 4px 8px); }
+  .cal .c.pr.s { border-radius: 19px 0 0 19px; } .cal .c.pr.e { border-radius: 0 19px 19px 0; }
+  .cal .c.td span { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; font-weight: 700; }
+  .cal .c.pain::after { content: ""; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--lut); }
+  .hist { margin-top: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .row .meta { margin-left: auto; color: var(--ink-3); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .row .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--paper-2); color: var(--ink-2); }
+  .row .ic svg.i { width: 18px; height: 18px; }
+  .row small { display: block; color: var(--ink-3); font-size: 12px; }
+
+  /* us */
+  .us-head { margin-top: 10px; padding: 18px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .us-link { display: flex; align-items: center; }
+  .us-link .avatar { width: 56px; height: 56px; font-size: 18px; }
+  .us-link .line { width: 44px; height: 2px; background: repeating-linear-gradient(90deg, var(--ink-3) 0 4px, transparent 4px 8px); }
+  .us-head .serif { font-size: 22px; margin-top: 10px; }
+  .bubbles { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .bub { max-width: 78%; padding: 9px 13px; border-radius: 18px; font-size: 13.5px; line-height: 1.4; }
+  .bub.them { background: var(--card); border: 1px solid var(--rule); border-bottom-left-radius: 6px; }
+  .bub.me { align-self: flex-end; background: var(--ink); color: var(--paper); border-bottom-right-radius: 6px; }
+  .bub-meta { align-self: flex-end; font-size: 11px; color: var(--ink-3); }
+  .composer { margin-top: 10px; height: 44px; border-radius: 22px; border: 1px solid var(--rule); background: var(--card); display: flex; align-items: center; padding: 0 6px 0 16px; color: var(--ink-3); font-size: 13.5px; }
+  .composer .send { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+  .composer .send svg.i { width: 16px; height: 16px; }
+
+  /* settings */
+  .group-label { margin: 18px 4px 8px; }
+  .group { padding: 0 14px; }
+  .group .row { padding: 11px 0; }
+  .toggle { margin-left: auto; width: 44px; height: 26px; border-radius: 13px; background: var(--rule); position: relative; cursor: pointer; transition: background .25s var(--ease); flex-shrink: 0; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .3s var(--ease); }
+  .toggle.on { background: var(--fol); }
+  .toggle.on::after { transform: translateX(18px); }
+  .chev { color: var(--ink-3); }
+  .chev svg.i { width: 16px; height: 16px; }
+
+  /* nav comparison */
+  .navcmp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .navbox { border-radius: 22px; overflow: hidden; background: #fff; box-shadow: var(--shadow-1); }
+  .navstage { height: 190px; position: relative; overflow: hidden; background: linear-gradient(180deg, #F6DCD4, #F9F3ED 55%, #EAE1F1); }
+  .navstage .fake-content { position: absolute; left: 18px; right: 18px; top: 18px; display: grid; gap: 8px; }
+  .navstage .fake-content div { height: 26px; border-radius: 8px; background: rgba(255,255,255,.7); }
+  .navbox .cap { padding: 16px 18px 18px; font-size: 13.5px; color: #565769; line-height: 1.55; }
+  .navbox .cap b { display: block; color: #1B1C2E; font-size: 15px; margin-bottom: 4px; }
+  .tag { display: inline-block; font: 700 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; margin-bottom: 8px; }
+  .tag.bad { background: #F4E1DC; color: #8E3424; } .tag.ok { background: #EAE6DF; color: #565769; } .tag.rec { background: #DCEADB; color: #2E5A35; }
+  .old-dock { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 64px; border-radius: 32px; background: rgba(255,250,247,.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.9); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; font-size: 10.5px; color: #1B1C2E; text-align: center; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 7px 16px rgba(22,23,41,.12); }
+  .old-dock div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .old-dock .sel { color: #A53D30; background: rgba(246,221,213,.48); border-radius: 26px; height: 52px; justify-content: center; margin: 0 4px; border: 1px solid rgba(255,255,255,.9); }
+  .bar-a { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; background: #FFFDFB; border-top: 1px solid #EADFD6; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; text-align: center; font: 600 10.5px var(--sans); color: #8C8D9C; padding-bottom: 8px; }
+  .bar-a div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .bar-a .on { color: #1B1C2E; }
+  .bar-a .on svg.i { color: #B8442F; }
+  .bar-a .plus { width: 46px; height: 46px; border-radius: 15px; background: #1B1C2E; color: #FAF5F0; display: grid; place-items: center; margin: 0 auto; }
+  .navstage .dock { bottom: 16px; }
+  .navstage .dock-pill { --ink: #1B1C2E; }
+
+  /* perf & plan */
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .panel { background: #fff; border-radius: 22px; padding: 24px; box-shadow: var(--shadow-1); }
+  .panel h3 { font-family: var(--serif); font-weight: 400; font-size: 26px; margin-bottom: 12px; }
+  .panel ul { list-style: none; display: grid; gap: 10px; }
+  .panel li { font-size: 14px; line-height: 1.55; color: #565769; padding-left: 18px; position: relative; }
+  .panel li::before { content: ""; position: absolute; left: 0; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .panel li b { color: #1B1C2E; }
+  .steps { counter-reset: s; display: grid; gap: 12px; }
+  .step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; font-size: 14px; color: #565769; line-height: 1.5; }
+  .step::before { counter-increment: s; content: counter(s); width: 30px; height: 30px; border-radius: 50%; background: #1B1C2E; color: #FAF5F0; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .step b { color: #1B1C2E; display: block; }
+  .ia { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 10px; align-items: center; font-size: 13.5px; }
+  .ia .col { display: grid; gap: 6px; }
+  .ia .col div { padding: 8px 12px; border-radius: 10px; background: #F3EAE2; color: #565769; }
+  .ia .col.new div { background: #1B1C2E; color: #FAF5F0; }
+  .ia .col.new div small { color: #BDB4B2; display: block; font-size: 12px; }
+  .ia .arrow { text-align: center; color: #8C8D9C; font-size: 22px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></symbol>
+  <symbol id="i-you" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.7 4.3-5.5 7.5-5.5s6.1 1.8 7.5 5.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.6A7.6 7.6 0 0 0 7 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.6h4l.5-2.6a7.6 7.6 0 0 0 2.5-1.5l2.3 1 2-3.4z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19 13 11"/></symbol>
+</svg>
+
+<div class="board">
+  <div class="eyebrow" style="color:#B8442F">CB Connect · UI direction · 4 Dec 2026</div>
+  <h1 class="board-title" style="margin-top:12px">Warmer, calmer, more alive.<br/>And lighter to render.</h1>
+  <p class="lede">One design language for web and native. It keeps the Bloom identity you already own (DM Serif Display, DM Sans, coral on warm paper) but replaces see-through glass with solid, tactile surfaces. It also gives every screen one clear focal point, and adds motion only where it tells you something.</p>
+  <div class="read"><b>Design read:</b> an intimate companion app for two people, one tracking and one supporting. Premium-consumer and warm, built on the existing Bloom brand, with restrained motion and solid materials.</div>
+
+  <div class="principles">
+    <div><b>Solid over glass</b>Opaque surfaces with soft shadows. Blur only where the platform draws it natively.</div>
+    <div><b>One hero per screen</b>The cycle ring on Today, the calendar on Cycle, the two of you on Us.</div>
+    <div><b>Motion that means something</b>The ring draws in once, the presence dot pulses only while your partner is online, and taps give a small press response.</div>
+    <div><b>Fewer, smarter tabs</b>Four destinations plus one primary action. Inbox and Chat move to where you use them.</div>
+    <div><b>Honest about uncertainty</b>Predicted days are hatched rather than filled. A confidence level always appears next to an estimate.</div>
+  </div>
+
+  <!-- ================= WEB ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">01 · WEB</span><h2>Today, on desktop</h2></div>
+    <p class="sec-sub">Desktop gets a real layout: a left rail instead of a phone-style bottom pill, and a two-column view so the ring, check-in, partner and forecast fit on one screen without scrolling. Below 900px, the web uses the same split dock as the native app.</p>
+
+    <div class="browser">
+      <div class="chrome"><i></i><i></i><i></i><span>cbconnect.app/dashboard</span></div>
+      <div class="web">
+        <aside class="rail" id="webrail">
+          <div class="brand"><span class="mark"></span>CB Connect</div>
+          <div class="nav-pill" id="webpill"></div>
+          <div class="nav-item on" data-i="0"><svg class="i"><use href="#i-today"/></svg><span>Today</span></div>
+          <div class="nav-item" data-i="1"><svg class="i"><use href="#i-cal"/></svg><span>Cycle</span></div>
+          <div class="nav-item" data-i="2"><svg class="i"><use href="#i-us"/></svg><span>Us</span><span class="badge">2</span></div>
+          <div class="nav-item" data-i="3"><svg class="i"><use href="#i-bell"/></svg><span>Inbox</span></div>
+          <div class="nav-item" data-i="4"><svg class="i"><use href="#i-gear"/></svg><span>Settings</span></div>
+          <div class="rail-foot">
+            <div class="presence"><div class="pair"><div class="avatar av-a">R</div><div class="avatar av-b">S</div></div><div style="flex:1"><b style="font-weight:600">Sam is here</b><small>Active now</small></div><span class="live"></span></div>
+          </div>
+        </aside>
+        <main class="main">
+          <div class="topline">
+            <div>
+              <div class="eyebrow">Thursday, 4 December</div>
+              <h1>Day 19, <i>luteal</i></h1>
+              <p>Energy usually dips this week. Sam can see your phase but not your pain details.</p>
+            </div>
+            <button class="btn btn-ink"><svg class="i"><use href="#i-plus"/></svg>Check in</button>
+          </div>
+
+          <div class="grid-web">
+            <div class="card ring-card">
+              <div style="position:relative;width:260px;height:260px">
+                <svg class="ring" data-size="260" data-stroke="18" data-today="19"></svg>
+                <div class="ring-center"><div class="n">19</div><div class="l">of ~29 days</div></div>
+              </div>
+              <div class="legend">
+                <div class="eyebrow">This cycle</div>
+                <div class="legend-row"><span class="dot" style="background:var(--men)"></span>Period<b>Nov 16 to 20</b></div>
+                <div class="legend-row"><span class="dot" style="background:var(--fol)"></span>Follicular<b>Nov 21 to 28</b></div>
+                <div class="legend-row"><span class="dot" style="background:var(--ovu)"></span>Ovulation window<b>Nov 29 to Dec 1</b></div>
+                <div class="legend-row"><span class="dot" style="background:var(--lut)"></span>Luteal<b>Now</b></div>
+                <div class="forecast"><b>Next period likely Dec 13 to 17</b>Moderate confidence. Based on 6 logged cycles, recent timing varied by 3 days.</div>
+              </div>
+            </div>
+
+            <div class="card pad">
+              <h3>How does today feel?</h3>
+              <p class="sub">One tap is enough. Add details if you like.</p>
+              <div class="feel" data-group>
+                <button style="--w:10%">Clear<span class="bar"></span></button>
+                <button class="on" style="--w:40%">Tender<span class="bar"></span></button>
+                <button style="--w:70%">Heavy<span class="bar"></span></button>
+                <button style="--w:95%">Rough<span class="bar"></span></button>
+              </div>
+              <div class="tags">
+                <span class="chip on">Low energy</span><span class="chip">Back ache</span><span class="chip">Head pressure</span><span class="chip">Something else</span>
+              </div>
+            </div>
+
+            <div class="card pad">
+              <div class="partner-row">
+                <div class="pair"><div class="avatar av-b">S</div></div>
+                <div style="flex:1"><h3>Sam</h3><p class="sub" style="margin:0">Sent you a hug, 12 min ago</p></div>
+                <button class="btn btn-ghost" style="height:38px;font-size:13.5px"><svg class="i" style="width:16px;height:16px"><use href="#i-chat"/></svg>Message</button>
+              </div>
+              <div class="share-line">
+                <span class="share yes"><svg class="i" style="width:14px;height:14px"><use href="#i-eye"/></svg>Phase shared</span>
+                <span class="share"><svg class="i" style="width:14px;height:14px"><use href="#i-lock"/></svg>Pain private</span>
+                <span class="share"><svg class="i" style="width:14px;height:14px"><use href="#i-lock"/></svg>Logging off</span>
+              </div>
+              <div class="nudges"><span class="chip">Thinking of you</span><span class="chip">Hug</span><span class="chip">Tea?</span><span class="chip">Rest well</span></div>
+            </div>
+
+            <div class="card strip">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <h3>Next two weeks</h3>
+                <span style="font-size:13px;color:var(--ink-2)">Hatched days are estimates</span>
+              </div>
+              <div class="days" id="days"></div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <div class="notes">
+      <div><b>Left rail with a sliding selection.</b> Click the items in the rail. The selection pill moves with a single transform, and it is the only animated element there.</div>
+      <div><b>Check-in replaces "pain logger".</b> Four plain-language levels with a strength bar, then optional tags. Saving should take one tap.</div>
+      <div><b>Partner card shows sharing at a glance.</b> Chips show what Sam can see, so nobody has to open settings to check.</div>
+    </div>
+  </section>
+
+  <!-- ================= SIGN IN WEB ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">02 · WEB</span><h2>Sign in</h2></div>
+    <p class="sec-sub">A dark brand panel paired with a calm form. The Clerk component gets solid styling (no glass card) so it looks native to the page. The two-circle mark becomes the logo, used in the same place on web, app icon and splash.</p>
+    <div class="browser">
+      <div class="chrome"><i></i><i></i><i></i><span>cbconnect.app/sign-in</span></div>
+      <div class="signin-web">
+        <div class="si-art">
+          <div class="glow"></div>
+          <div class="brand"><span class="mark"></span>CB Connect</div>
+          <div>
+            <h2>Two people, one rhythm.</h2>
+            <p>Track your cycle privately, then choose exactly what your partner sees, so support shows up on the days it matters.</p>
+          </div>
+          <div class="si-trust">
+            <span><svg class="i" style="width:16px;height:16px"><use href="#i-shield"/></svg>Private by default</span>
+            <span><svg class="i" style="width:16px;height:16px"><use href="#i-eye"/></svg>You choose what is shared</span>
+          </div>
+        </div>
+        <div class="si-form">
+          <div class="si-box">
+            <h3>Welcome back</h3>
+            <p class="sub">Sign in to continue where you left off.</p>
+            <div class="oauth">
+              <button class="btn btn-ghost"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.4-1 7.2-2.7l-3.5-2.7c-1 .7-2.2 1-3.7 1-2.9 0-5.3-1.9-6.2-4.5H2.2v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.2a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3 .6 4.2 1.6l3.1-3.1A11 11 0 0 0 2.2 7.1l3.6 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>Continue with Google</button>
+            </div>
+            <div class="or">or with email</div>
+            <div class="field focus">riya@example.com</div>
+            <button class="btn btn-ink" style="width:100%;margin-top:12px">Continue</button>
+            <p class="fine">New here? <a href="#">Create an account</a></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MOBILE ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">03 · NATIVE</span><h2>Mobile screens</h2></div>
+    <p class="sec-sub">The same system on Android and iOS. Tap the dock tabs, the feeling buttons and the toggles to see how they respond. Every animation uses only transform and opacity, so on native it can run on the UI thread with Reanimated.</p>
+
+    <div class="phones">
+      <!-- sign in -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="screen si-phone">
+          <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+          <div class="glow"></div>
+          <div class="orbit"><span></span><span></span></div>
+          <div class="si-bottom">
+            <h2>Two people,<br/>one rhythm.</h2>
+            <p>Track privately. Share only what helps.</p>
+            <button class="btn btn-light">Sign in</button>
+            <button class="btn btn-line">Create an account</button>
+            <p class="fine" style="margin-top:18px"><svg class="i" style="width:14px;height:14px"><use href="#i-lock"/></svg>Private by default. Nothing is shared until you say so.</p>
+          </div>
+          <div class="home-ind" style="background:#F4ECE6"></div>
+        </div></div>
+        <div class="phone-cap"><b>Sign in</b>A full-bleed dark brand screen. The two rings slide together once when it opens. Both buttons still go to Clerk hosted auth, so the auth flow stays the same.</div>
+      </div>
+
+      <!-- today -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="screen" data-dock>
+          <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+          <div class="scroll">
+            <div class="appbar">
+              <div style="display:flex;align-items:center;gap:10px"><div class="pair"><div class="avatar av-a">R</div><div class="avatar av-b">S</div></div><span class="live" style="margin-left:-4px"></span></div>
+              <div class="iconbtn"><svg class="i"><use href="#i-bell"/></svg><span class="pip"></span></div>
+            </div>
+            <div class="eyebrow" style="margin-top:8px">Thursday, 4 December</div>
+            <div class="ph-h1">Day 19, <i>luteal</i></div>
+            <div class="ring-hero"><svg class="ring" data-size="230" data-stroke="16" data-today="19"></svg><div class="ring-center"><div class="n">19</div><div class="l">of ~29 days</div></div></div>
+            <div class="pill-note"><span class="dot" style="background:var(--men)"></span>Period likely Dec 13 to 17 · moderate</div>
+            <div class="card m-card">
+              <h3>How does today feel?</h3>
+              <div class="feel m" data-group>
+                <button style="--w:10%">Clear<span class="bar"></span></button>
+                <button class="on" style="--w:40%">Tender<span class="bar"></span></button>
+                <button style="--w:70%">Heavy<span class="bar"></span></button>
+                <button style="--w:95%">Rough<span class="bar"></span></button>
+              </div>
+            </div>
+          </div>
+          <div class="dock"></div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="phone-cap"><b>Today</b>The ring is the hero and draws in once. The avatar pair shows your partner is online, and the bell is now the Inbox. Below the fold: partner nudges and the support tip.</div>
+      </div>
+
+      <!-- cycle -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="screen" data-dock data-active="1">
+          <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+          <div class="scroll">
+            <div class="appbar"><div class="ph-h1" style="margin:0;font-size:28px">December</div><div class="seg"><span class="on">Month</span><span>History</span></div></div>
+            <div class="cal" id="cal"></div>
+            <div style="display:flex;gap:14px;margin-top:12px;font-size:12px;color:var(--ink-2)">
+              <span style="display:flex;gap:6px;align-items:center"><span class="dot" style="background:var(--men)"></span>Period</span>
+              <span style="display:flex;gap:6px;align-items:center"><span class="dot" style="background:repeating-linear-gradient(135deg,var(--men) 0 2px,transparent 2px 4px)"></span>Estimate</span>
+              <span style="display:flex;gap:6px;align-items:center"><span class="dot" style="background:var(--lut)"></span>Check-in</span>
+            </div>
+            <button class="btn btn-accent" style="width:100%;margin-top:14px"><svg class="i"><use href="#i-drop"/></svg>Log period start</button>
+            <div class="card hist" style="padding:2px 14px;margin-top:14px">
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-drop"/></svg></span><div>Nov 16 to 20<small>5 days · 29-day cycle</small></div><span class="meta"><svg class="i" style="width:16px;height:16px"><use href="#i-chev"/></svg></span></div>
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-drop"/></svg></span><div>Oct 18 to 22<small>5 days · 28-day cycle</small></div><span class="meta"><svg class="i" style="width:16px;height:16px"><use href="#i-chev"/></svg></span></div>
+            </div>
+          </div>
+          <div class="dock"></div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="phone-cap"><b>Cycle</b>The Log tab becomes a real calendar. Logged days are solid, estimates are hatched and check-ins show as dots. History is one segment away instead of further down a long list.</div>
+      </div>
+
+      <!-- us -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="screen" data-dock data-active="2">
+          <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+          <div class="scroll">
+            <div class="card us-head">
+              <div class="us-link"><div class="avatar av-a">R</div><div class="line"></div><div class="avatar av-b">S</div></div>
+              <div class="serif">Riya & Sam</div>
+              <div style="display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--ink-2);margin-top:2px"><span class="live" style="width:8px;height:8px"></span>Sam is here now</div>
+              <div class="share-line" style="justify-content:center;margin-top:12px">
+                <span class="share yes"><svg class="i" style="width:13px;height:13px"><use href="#i-eye"/></svg>Phase</span>
+                <span class="share"><svg class="i" style="width:13px;height:13px"><use href="#i-lock"/></svg>Pain</span>
+                <span class="share" style="color:var(--accent);font-weight:600">Manage</span>
+              </div>
+            </div>
+            <div class="mini-nudges"><span class="chip">Thinking of you</span><span class="chip">Hug</span><span class="chip">Tea?</span><span class="chip">Rest</span></div>
+            <div class="bubbles">
+              <div class="bub them">Heading home early, want soup tonight?</div>
+              <div class="bub me">Yes please. Tender day today</div>
+              <div class="bub-meta">Read 9:32</div>
+              <div class="bub them">On it. Hot water bottle is charged too</div>
+            </div>
+            <div class="composer">Message Sam<span class="send"><svg class="i"><use href="#i-send"/></svg></span></div>
+          </div>
+          <div class="dock"></div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="phone-cap"><b>Us</b>Partner and Chat become one tab. Who you are connected to, what they can see, quick nudges and the conversation all sit on one screen. Revoke moves to Manage, away from the main thumb area.</div>
+      </div>
+
+      <!-- you -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="screen" data-dock data-active="3">
+          <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+          <div class="scroll">
+            <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+              <div class="avatar av-a" style="width:52px;height:52px;font-size:18px">R</div>
+              <div><div class="serif" style="font-size:24px">Riya</div><div style="font-size:13px;color:var(--ink-2)">Tracking · connected with Sam</div></div>
+            </div>
+            <div class="eyebrow group-label">Cycle</div>
+            <div class="card group">
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-cal"/></svg></span>Cycle length<span class="meta">28 days<span class="chev"><svg class="i"><use href="#i-chev"/></svg></span></span></div>
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-clock"/></svg></span>Daily reminder<span class="meta">9:00 PM<span class="chev"><svg class="i"><use href="#i-chev"/></svg></span></span></div>
+            </div>
+            <div class="eyebrow group-label">Privacy</div>
+            <div class="card group">
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-pulse"/></svg></span>Predictions<span class="toggle on"></span></div>
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span>What Sam sees<span class="meta">Phase<span class="chev"><svg class="i"><use href="#i-chev"/></svg></span></span></div>
+            </div>
+            <div class="eyebrow group-label">App</div>
+            <div class="card group">
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-moon"/></svg></span>Appearance<span class="meta">System<span class="chev"><svg class="i"><use href="#i-chev"/></svg></span></span></div>
+              <div class="row"><span class="ic"><svg class="i"><use href="#i-you"/></svg></span>Account<span class="meta"><span class="chev"><svg class="i"><use href="#i-chev"/></svg></span></span></div>
+            </div>
+          </div>
+          <div class="dock"></div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="phone-cap"><b>You</b>Settings as a grouped list with icons and current values, instead of explanation paragraphs above every toggle. Explanations move into each detail screen. Sign out and account limits go under Account.</div>
+      </div>
+
+      <!-- today dark -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="screen dark" data-dock>
+          <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+          <div class="scroll">
+            <div class="appbar">
+              <div style="display:flex;align-items:center;gap:10px"><div class="pair"><div class="avatar av-a">R</div><div class="avatar av-b">S</div></div></div>
+              <div class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></div>
+            </div>
+            <div class="eyebrow" style="margin-top:8px">Thursday, 4 December</div>
+            <div class="ph-h1">Day 19, <i>luteal</i></div>
+            <div class="ring-hero"><svg class="ring" data-size="230" data-stroke="16" data-today="19"></svg><div class="ring-center"><div class="n">19</div><div class="l">of ~29 days</div></div></div>
+            <div class="pill-note"><span class="dot" style="background:var(--men)"></span>Period likely Dec 13 to 17 · moderate</div>
+            <div class="card m-card tip" style="display:flex;gap:12px;align-items:flex-start">
+              <span class="ic" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.06);color:var(--fol)"><svg class="i"><use href="#i-leaf"/></svg></span>
+              <div><h3>Warm, iron-rich dinner</h3><p class="sub">Lentils or leafy greens can help as your period gets closer.</p></div>
+            </div>
+          </div>
+          <div class="dock"></div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="phone-cap"><b>Today, dark</b>The dark palette is deep ink, not pure black, with a lighter coral accent. The dock switches to a light pill, so it stays a strong anchor in both themes.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= NAV ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">04 · NAV</span><h2>The bottom bar</h2></div>
+    <p class="sec-sub">The current dock imitates Apple's Liquid Glass with a low-opacity tint, a blur and reflection gradients. Android has no matching system material, so it looks washed out there and costs a live blur every frame. The fix is to stop pretending: make the bar solid and high-contrast, and put the most common action in its own button.</p>
+    <div class="navcmp">
+      <div class="navbox">
+        <div class="navstage"><div class="fake-content"><div></div><div style="width:70%"></div><div></div></div>
+          <div class="old-dock">
+            <div class="sel"><svg class="i"><use href="#i-today"/></svg>Home</div><div><svg class="i"><use href="#i-cal"/></svg>Log</div><div><svg class="i"><use href="#i-chat"/></svg>Chat</div><div><svg class="i"><use href="#i-us"/></svg>Partner</div><div><svg class="i"><use href="#i-gear"/></svg>Settings</div>
+          </div>
+        </div>
+        <div class="cap"><span class="tag bad">Today</span><b>Fake glass dock</b>Five equal tabs, low contrast on the pink background, and a blur that is expensive on Android. There is no main action, and Inbox has no tab at all.</div>
+      </div>
+      <div class="navbox">
+        <div class="navstage"><div class="fake-content"><div></div><div style="width:70%"></div><div></div></div>
+          <div class="bar-a">
+            <div class="on"><svg class="i"><use href="#i-today"/></svg>Today</div><div><svg class="i"><use href="#i-cal"/></svg>Cycle</div><div><span class="plus"><svg class="i"><use href="#i-plus"/></svg></span></div><div><svg class="i"><use href="#i-us"/></svg>Us</div><div><svg class="i"><use href="#i-you"/></svg>You</div>
+          </div>
+        </div>
+        <div class="cap"><span class="tag ok">Option A · safe</span><b>Solid edge bar + center action</b>Conventional and immediately familiar. It works the same on every Android version. Less distinctive, but there is very little to get wrong.</div>
+      </div>
+      <div class="navbox">
+        <div class="navstage" data-dock-demo><div class="fake-content"><div></div><div style="width:70%"></div><div></div></div><div class="dock"></div></div>
+        <div class="cap"><span class="tag rec">Option B · recommended</span><b>Solid split dock</b>An ink pill with four tabs, plus a separate coral check-in button. Opaque, so it needs no blur. Strong contrast on any background. The selection slides with one native-driver spring. On iOS 26 we could later swap the pill for real system glass (<code>expo-glass-effect</code>) without changing the layout.</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:18px">
+      <h3>Navigation map</h3>
+      <div class="ia">
+        <div class="col"><div>Home</div><div>Log</div><div>Chat</div><div>Partner</div><div>Settings</div><div style="opacity:.6">Inbox (hidden route)</div></div>
+        <div class="arrow">→</div>
+        <div class="col new"><div>Today<small>ring, check-in, nudges, tip · Inbox under the bell</small></div><div>Cycle<small>calendar, history, log period</small></div><div>Us<small>partner, sharing, nudges, chat</small></div><div>You<small>cycle settings, privacy, appearance, account</small></div><div>+ Check in<small>bottom sheet from any tab</small></div></div>
+      </div>
+      <p style="margin-top:14px;font-size:13.5px;color:#565769;line-height:1.55">For partner accounts, the existing access guards still decide which tabs exist. A partner without logging permission would see Today, Us and You, and the + button would open nudges instead of a check-in.</p>
+    </div>
+  </section>
+
+  <!-- ================= PERF + PLAN ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">05 · PLAN</span><h2>Lively, but light</h2></div>
+    <div class="twocol">
+      <div class="panel">
+        <h3>Performance budget</h3>
+        <ul>
+          <li><b>Web: cut blur from 22 uses to 1</b> (only the sticky header). Today every glass card, the nav and dialogs all blur whatever is behind them.</li>
+          <li><b>Web: remove the 7 infinite background animations</b> (orb breathe, aura drift, presence wash, border, rail, ping, onboarding blobs). Replace them with one static gradient.</li>
+          <li><b>Keep one loop:</b> the presence dot, and only while the partner is online. It stops when reduce-motion is on.</li>
+          <li><b>Animate only transform and opacity.</b> Native: Reanimated on the UI thread. Web: Framer <code>layoutId</code> for the nav pill only.</li>
+          <li><b>The ring is a single SVG</b> with 4 arcs and a dot. It draws in once with stroke-dashoffset and costs nothing after that.</li>
+          <li><b>Haptics on press</b> (light impact on check-in and nudges) make the app feel responsive at no rendering cost.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Where to begin</h3>
+        <div class="steps">
+          <div class="step"><div><b>Shared tokens + design.md</b>Lock in colors, type, radii, shadows and motion once in a shared spec, then match web CSS variables and native <code>tokens.ts</code> to it.</div></div>
+          <div class="step"><div><b>Web shell + performance pass</b>Left rail on desktop, split dock under 900px, remove blur and loops. This is the biggest improvement for the least risk.</div></div>
+          <div class="step"><div><b>Today + CycleRing component</b>Build it on web first, then port it to native with react-native-svg.</div></div>
+          <div class="step"><div><b>Sign in on both platforms</b>Restyle only. Clerk hosted auth stays as it is.</div></div>
+          <div class="step"><div><b>Native nav restructure</b>Split dock, Us = Partner + Chat, You = Settings, bell = Inbox. Access guards stay the same.</div></div>
+          <div class="step"><div><b>Cycle calendar, Us, You</b>Then polish: skeletons that match each screen's layout, empty states, haptics.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // ---- cycle ring (shared by every frame) ----
+  const PHASES = [[1, 5, '--men'], [6, 13, '--fol'], [14, 16, '--ovu'], [17, 29, '--lut']];
+  const LEN = 29;
+  document.querySelectorAll('svg.ring').forEach((svg, n) => {
+    const size = +svg.dataset.size, sw = +svg.dataset.stroke, today = +svg.dataset.today;
+    const r = (size - sw) / 2 - 10, c = size / 2;
+    svg.setAttribute('width', size); svg.setAttribute('height', size);
+    svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+    svg.classList.add('ring-draw');
+    const ns = 'http://www.w3.org/2000/svg';
+    const g = document.createElementNS(ns, 'g');
+    g.setAttribute('transform', `rotate(-90 ${c} ${c})`);
+    const track = document.createElementNS(ns, 'circle');
+    Object.entries({ cx: c, cy: c, r, fill: 'none', stroke: 'var(--rule)', 'stroke-width': sw, opacity: .6 }).forEach(([k, v]) => track.setAttribute(k, v));
+    g.appendChild(track);
+    const gap = .35;
+    PHASES.forEach(([a, b, col], idx) => {
+      const len = b - a + 1 - gap;
+      const s = document.createElementNS(ns, 'circle');
+      Object.entries({ cx: c, cy: c, r, fill: 'none', stroke: `var(${col})`, 'stroke-width': sw, 'stroke-linecap': 'round', pathLength: LEN, 'stroke-dasharray': `${len - .6} ${LEN}`, 'stroke-dashoffset': LEN, class: 'seg' }).forEach(([k, v]) => s.setAttribute(k, v));
+      s.style.transitionDelay = (idx * 110 + n * 40) + 'ms';
+      s.dataset.off = -(a - 1 + .3);
+      if (a > today) s.setAttribute('opacity', '.35');
+      g.appendChild(s);
+    });
+    // predicted next-period window on an outer dashed arc (days 25-29 of this cycle)
+    const pr = document.createElementNS(ns, 'circle');
+    Object.entries({ cx: c, cy: c, r: r + sw / 2 + 7, fill: 'none', stroke: 'var(--men)', 'stroke-width': 2.5, 'stroke-linecap': 'round', pathLength: LEN, 'stroke-dasharray': '0.25 0.45', 'stroke-dashoffset': -(24.2), opacity: .8 }).forEach(([k, v]) => pr.setAttribute(k, v));
+    pr.setAttribute('stroke-dasharray', Array(7).fill('0.25 0.5').join(' ') + ` ${LEN}`);
+    g.appendChild(pr);
+    svg.appendChild(g);
+    // today marker
+    const ang = ((today - .5) / LEN) * 2 * Math.PI - Math.PI / 2;
+    const m = document.createElementNS(ns, 'circle');
+    Object.entries({ cx: c + r * Math.cos(ang), cy: c + r * Math.sin(ang), r: sw / 2 + 5, fill: 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 3 }).forEach(([k, v]) => m.setAttribute(k, v));
+    m.style.opacity = 0; m.style.transition = 'opacity .4s var(--ease) 700ms';
+    svg.appendChild(m);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      svg.querySelectorAll('.seg').forEach(s => s.setAttribute('stroke-dashoffset', s.dataset.off));
+      m.style.opacity = 1;
+    }));
+  });
+
+  // ---- 14 day strip ----
+  const days = document.getElementById('days');
+  const wk = ['Th', 'Fr', 'Sa', 'Su', 'Mo', 'Tu', 'We'];
+  for (let i = 0; i < 14; i++) {
+    const d = 4 + i, cd = 19 + i;
+    const col = cd >= 30 ? '--men' : '--lut';
+    const pred = d >= 13 && d <= 17;
+    const el = document.createElement('div');
+    el.className = 'day' + (i === 0 ? ' today' : '') + (pred ? ' pred' : '');
+    el.innerHTML = `${wk[i % 7]}<b>${d}</b><i style="background:var(${pred ? '--men' : col});opacity:${pred ? .9 : .55}"></i>`;
+    days.appendChild(el);
+  }
+
+  // ---- calendar ----
+  const cal = document.getElementById('cal');
+  ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach(w => cal.insertAdjacentHTML('beforeend', `<div class="w">${w}</div>`));
+  [24, 25, 26, 27, 28, 29, 30].forEach(d => cal.insertAdjacentHTML('beforeend', `<div class="c mut">${d}</div>`));
+  for (let d = 1; d <= 28; d++) {
+    let cls = 'c';
+    if (d >= 13 && d <= 17) cls += ' pr' + (d === 13 ? ' s' : d === 17 ? ' e' : '');
+    if ([2, 3, 4].includes(d)) cls += ' pain';
+    const inner = d === 4 ? `<span>${d}</span>` : d;
+    if (d === 4) cls += ' td';
+    cal.insertAdjacentHTML('beforeend', `<div class="${cls}">${inner}</div>`);
+  }
+
+  // ---- docks ----
+  const TABS = [['i-today', 'Today'], ['i-cal', 'Cycle'], ['i-us', 'Us'], ['i-you', 'You']];
+  document.querySelectorAll('.dock').forEach(dock => {
+    const host = dock.closest('[data-dock]');
+    let active = host ? +(host.dataset.active || 0) : 0;
+    dock.innerHTML = `<div class="dock-pill"><div class="dock-sel"></div>${TABS.map(([ic, l], i) => `<div class="dock-tab${i === active ? ' on' : ''}" data-i="${i}"><svg class="i"><use href="#${ic}"/></svg>${l}</div>`).join('')}</div><div class="dock-fab"><svg class="i"><use href="#i-plus"/></svg></div>`;
+    const sel = dock.querySelector('.dock-sel');
+    const place = () => sel.style.transform = `translateX(${active * 100}%)`;
+    place();
+    dock.querySelectorAll('.dock-tab').forEach(t => t.addEventListener('click', () => {
+      active = +t.dataset.i; place();
+      dock.querySelectorAll('.dock-tab').forEach(x => x.classList.toggle('on', x === t));
+    }));
+  });
+
+  // ---- web rail ----
+  const pill = document.getElementById('webpill');
+  const items = [...document.querySelectorAll('#webrail .nav-item')];
+  const movePill = (el) => { pill.style.transform = `translateY(${el.offsetTop - items[0].offsetTop}px)`; pill.style.top = items[0].offsetTop + 'px'; };
+  movePill(items[0]);
+  items.forEach(el => el.addEventListener('click', () => { items.forEach(x => x.classList.toggle('on', x === el)); movePill(el); }));
+
+  // ---- interactive chips / feel / toggles ----
+  document.querySelectorAll('[data-group]').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)))));
+  document.querySelectorAll('.tags .chip, .nudges .chip, .mini-nudges .chip').forEach(c => c.addEventListener('click', () => c.classList.toggle('on')));
+  document.querySelectorAll('.toggle').forEach(t => t.addEventListener('click', () => t.classList.toggle('on')));
+</script>
+</body>
+</html>

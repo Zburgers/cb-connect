@@ -1,63 +1,92 @@
-import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, I18nManager, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import type { Tabs } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/tabs";
-import { mobileColors, type MobilePalette } from "../theme/tokens";
+import { mobileColors, type MobilePalette, type PhaseKey } from "../theme/tokens";
 import { bloomFonts } from "../theme/typography";
+import { useMaterialPreferences } from "../theme/useMaterialPreferences";
 import { BloomText } from "./BloomText";
-import { canUseBloomBlur, getBloomDockGeometry, isBloomDockRoute } from "./bloomDockModel";
+import { canUseBloomBlur, DOCK_GAP, DOCK_HEIGHT, DOCK_PADDING, getBloomDockGeometry, getSplitDockGeometry, lensStretch } from "./bloomDockModel";
+import { dockScroll, nextDockMinimized } from "./dockContext";
+import { MoodBackground } from "./MoodBackground";
 
 type NavigatorLayoutProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>["layout"]>>[0];
+export type DockAction = { label: string; icon: React.ReactNode; onPress: () => void };
 type LayoutProps = NavigatorLayoutProps & {
   children: React.ReactNode;
   dark: boolean;
   showDock: boolean;
+  dockRoutes: readonly string[];
+  phase?: PhaseKey | null;
+  together?: boolean;
+  action?: DockAction | null;
 };
 
 /** The dock and scene occupy separate rows so their touch areas cannot overlap. */
-export function BloomTabLayout({ children, dark, showDock, ...navigationProps }: LayoutProps): React.JSX.Element {
+export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = null, together = false, action = null, ...navigationProps }: LayoutProps): React.JSX.Element {
   const blurTarget = useRef<View>(null);
   const palette = dark ? mobileColors.dark : mobileColors.light;
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
+  const [minimized, setMinimized] = useState(false);
+  const lastY = useRef(0);
   useEffect(() => {
     const show = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
+  const activeName = navigationProps.state.routes[navigationProps.state.index]?.name;
+  useEffect(() => { setMinimized(false); lastY.current = 0; }, [activeName]);
+  const setDockMinimized = useCallback((next: boolean) => {
+    setMinimized((current) => {
+      if (current === next) return current;
+      LayoutAnimation.configureNext(LayoutAnimation.create(320, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.scaleXY));
+      return next;
+    });
+  }, []);
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = event.nativeEvent.contentOffset.y;
+    setMinimized((current) => {
+      const next = nextDockMinimized(current, lastY.current, y);
+      if (next !== current) LayoutAnimation.configureNext(LayoutAnimation.create(320, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.scaleXY));
+      return next;
+    });
+    lastY.current = y;
+  }, []);
+  useEffect(() => {
+    dockScroll.handler = onScroll;
+    return () => { if (dockScroll.handler === onScroll) dockScroll.handler = null; };
+  }, [onScroll]);
   const dockVisible = showDock && !keyboardVisible &&
-    navigationProps.state.routes.some((route) => isBloomDockRoute(route.name));
+    navigationProps.state.routes.some((route) => dockRoutes.includes(route.name));
   return <View style={styles.fill}>
     <BlurTargetView ref={blurTarget} style={StyleSheet.absoluteFill} pointerEvents="none">
-      <LinearGradient colors={palette.atmosphere} style={StyleSheet.absoluteFill} />
+      <MoodBackground phase={phase} together={together} dark={dark} background={palette.background} />
     </BlurTargetView>
-    <View style={[styles.scene, { paddingBottom: dockVisible || keyboardVisible ? 0 : insets.bottom }]}>
-      {children}
+    <View style={[styles.scene, { paddingTop: insets.top, paddingBottom: dockVisible || keyboardVisible ? 0 : insets.bottom }]}>
+        {children}
     </View>
-    {dockVisible ? <BloomTabBar {...navigationProps} dark={dark} palette={palette} blurTarget={blurTarget} /> : null}
+    {dockVisible ? <BloomTabBar {...navigationProps} dark={dark} palette={palette} blurTarget={blurTarget} dockRoutes={dockRoutes} minimized={minimized} onExpand={() => setDockMinimized(false)} action={action} /> : null}
   </View>;
 }
 
-function useMaterialPreferences() {
-  const [reduceMotion, setReduceMotion] = useState(true);
-  const [reduceTransparency, setReduceTransparency] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (mounted) setReduceMotion(value); }).catch(() => {});
-    const motion = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    const transparency = Platform.OS === "ios" ? AccessibilityInfo.addEventListener("reduceTransparencyChanged", setReduceTransparency) : null;
-    if (Platform.OS === "ios") void AccessibilityInfo.isReduceTransparencyEnabled().then((value) => { if (mounted) setReduceTransparency(value); }).catch(() => { if (mounted) setReduceTransparency(true); });
-    return () => { mounted = false; motion.remove(); transparency?.remove(); };
-  }, []);
-  return { reduceMotion, reduceTransparency };
+function GlassSurface({ blur, dark, palette, blurTarget, radius }: { blur: boolean; dark: boolean; palette: MobilePalette; blurTarget: React.RefObject<View | null>; radius: number }) {
+  return <>
+    {blur ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={42} blurReductionFactor={2} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
+    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { backgroundColor: blur ? palette.dockTint : palette.surface }]} />
+    <LinearGradient pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" colors={palette.reflection} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1, borderColor: palette.rim }]} />
+  </>;
 }
 
-export function BloomTabBar({ state, descriptors, navigation, dark, palette, blurTarget, keyboardVisible = false }: Omit<LayoutProps, "children" | "showDock"> & {
+export function BloomTabBar({ state, descriptors, navigation, dark, palette, blurTarget, dockRoutes, minimized = false, onExpand, action = null, keyboardVisible = false }: Omit<LayoutProps, "children" | "showDock" | "phase" | "together"> & {
   palette: MobilePalette;
   blurTarget: React.RefObject<View | null>;
+  minimized?: boolean;
+  onExpand?: () => void;
   keyboardVisible?: boolean;
 }): React.JSX.Element | null {
   const { width, fontScale } = useWindowDimensions();
@@ -65,72 +94,142 @@ export function BloomTabBar({ state, descriptors, navigation, dark, palette, blu
   const { reduceMotion, reduceTransparency } = useMaterialPreferences();
   // The navigator layout's generic helper erases its tab event map.
   const tabNavigation = navigation as BottomTabBarProps["navigation"];
-  const routes = state.routes.filter((route) => isBloomDockRoute(route.name));
-  const geometry = getBloomDockGeometry(width - insets.left - insets.right, fontScale, routes.length);
+  const routes = dockRoutes.map((name) => state.routes.find((route) => route.name === name)).filter((route): route is NonNullable<typeof route> => Boolean(route));
   const activeKey = state.routes[state.index]?.key;
   const activeIndex = routes.findIndex((route) => route.key === activeKey);
-  const column = activeIndex < 0 ? 0 : activeIndex % geometry.columns;
-  const x = (I18nManager.isRTL ? geometry.columns - 1 - column : column) * geometry.itemWidth;
-  const y = activeIndex < 0 ? 0 : Math.floor(activeIndex / geometry.columns) * geometry.itemHeight;
-  const position = useRef(new Animated.ValueXY({ x, y })).current;
+  const largeText = fontScale >= 1.6;
+  const split = getSplitDockGeometry(width - insets.left - insets.right, routes.length, Boolean(action));
   const blur = canUseBloomBlur(Platform.OS, Platform.Version, reduceTransparency);
 
+  const position = useRef(new Animated.Value(Math.max(0, activeIndex) * split.itemWidth)).current;
+  const stretch = useRef(new Animated.Value(1)).current;
+  const press = useRef(new Animated.Value(0)).current;
+  const lastIndex = useRef(activeIndex);
+  const dragging = useRef(false);
+  const touchStartX = useRef(0);
+  const pillX = useRef(0);
+  const pillRef = useRef<View>(null);
+
   useEffect(() => {
+    if (dragging.current) return;
+    const target = Math.max(0, activeIndex) * split.itemWidth;
+    const distance = activeIndex - lastIndex.current;
+    lastIndex.current = activeIndex;
     position.stopAnimation();
-    if (reduceMotion) { position.setValue({ x, y }); return; }
-    const animation = Animated.spring(position, { toValue: { x, y }, stiffness: 260, damping: 28, mass: 1, useNativeDriver: true });
+    if (reduceMotion) { position.setValue(target); stretch.setValue(1); return; }
+    const animation = Animated.parallel([
+      Animated.spring(position, { toValue: target, stiffness: 260, damping: 24, mass: 0.9, useNativeDriver: true }),
+      Animated.sequence([
+        Animated.timing(stretch, { toValue: lensStretch(distance), duration: 120, useNativeDriver: true }),
+        Animated.spring(stretch, { toValue: 1, stiffness: 220, damping: 14, mass: 0.8, useNativeDriver: true }),
+      ]),
+    ]);
     animation.start();
     return () => animation.stop();
-  }, [position, x, y, reduceMotion]);
+  }, [activeIndex, position, reduceMotion, split.itemWidth, stretch]);
 
   if (keyboardVisible || routes.length === 0) return null;
 
-  return <View style={[styles.dockRow, { paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }]}>
-    <View style={[styles.shadow, { width: geometry.width, borderRadius: geometry.largeText ? 26 : 40, shadowColor: palette.foreground }]}>
-      <View testID="bloom-glass-dock" style={[styles.dock, { minHeight: geometry.height, borderRadius: geometry.largeText ? 26 : 40, borderColor: palette.rim, backgroundColor: blur ? palette.dockTint : palette.surface }]}>
-        {blur ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={40} blurReductionFactor={2} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
-        <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.tint, { backgroundColor: blur ? palette.dockTint : palette.surface }]} />
-        <LinearGradient pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" colors={palette.reflection} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.reflection} />
-        <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.innerRim, { borderColor: palette.rim, borderRadius: geometry.largeText ? 23 : 37 }]} />
-        {activeIndex >= 0 ? <Animated.View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.selection, { width: geometry.itemWidth, height: geometry.itemHeight, borderRadius: geometry.largeText ? 18 : 33, backgroundColor: palette.dockSelection, borderColor: palette.rim, transform: position.getTranslateTransform() }]}>
-          <LinearGradient colors={[palette.rim, "transparent"]} pointerEvents="none" style={styles.selectionReflection} />
-        </Animated.View> : null}
+  const go = (index: number) => {
+    const route = routes[index];
+    if (!route) return;
+    const event = tabNavigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+    if (route.key !== activeKey && !event.defaultPrevented) tabNavigation.navigate(route.name, route.params);
+  };
+  const lensX = (pageX: number) => Math.max(0, Math.min((routes.length - 1) * split.itemWidth, pageX - pillX.current - DOCK_PADDING - split.itemWidth / 2));
+  const settlePress = () => Animated.spring(press, { toValue: 0, stiffness: 300, damping: 22, useNativeDriver: true }).start();
+  const dragHandlers = largeText || minimized ? {} : {
+    onTouchStart: (event: GestureResponderEvent) => { touchStartX.current = event.nativeEvent.pageX; },
+    onMoveShouldSetResponderCapture: (event: GestureResponderEvent) => Math.abs(event.nativeEvent.pageX - touchStartX.current) > 8,
+    onResponderGrant: () => {
+      dragging.current = true;
+      pillRef.current?.measureInWindow((x) => { pillX.current = x; });
+      if (!reduceMotion) Animated.spring(press, { toValue: 1, stiffness: 320, damping: 20, useNativeDriver: true }).start();
+    },
+    onResponderMove: (event: GestureResponderEvent) => { position.setValue(lensX(event.nativeEvent.pageX)); },
+    onResponderRelease: (event: GestureResponderEvent) => {
+      dragging.current = false;
+      settlePress();
+      const index = Math.round(lensX(event.nativeEvent.pageX) / Math.max(1, split.itemWidth));
+      Animated.spring(position, { toValue: index * split.itemWidth, stiffness: 300, damping: 26, useNativeDriver: true }).start();
+      lastIndex.current = index;
+      go(index);
+    },
+    onResponderTerminate: () => {
+      dragging.current = false;
+      settlePress();
+      Animated.spring(position, { toValue: Math.max(0, activeIndex) * split.itemWidth, stiffness: 300, damping: 26, useNativeDriver: true }).start();
+    },
+  };
+
+  const item = (route: (typeof routes)[number], index: number, itemWidth: number, compact = false) => {
+    const options = descriptors[route.key].options;
+    const focused = route.key === activeKey;
+    const color = focused ? palette.accent : palette.tab;
+    const label = typeof options.tabBarLabel === "string" ? options.tabBarLabel : options.title ?? route.name;
+    return <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={options.tabBarAccessibilityLabel ?? label} testID={options.tabBarButtonTestID}
+      onPress={() => compact ? onExpand?.() : go(index)}
+      onLongPress={() => tabNavigation.emit({ type: "tabLongPress", target: route.key })}
+      style={({ pressed }) => [styles.item, { width: itemWidth, minHeight: split.itemHeight, opacity: pressed && largeText ? 0.68 : 1 }, largeText && focused ? { backgroundColor: palette.dockSelection, borderRadius: 18 } : null]}>
+      {!largeText ? <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{options.tabBarIcon?.({ focused, color, size: 22 })}</View> : null}
+      {!compact ? <BloomText numberOfLines={largeText ? undefined : 1} style={[styles.label, { color, fontFamily: focused ? bloomFonts.semibold : bloomFonts.medium, fontSize: largeText ? 14 : 10.5, lineHeight: largeText ? 18 : 13 }]}>{label}</BloomText> : null}
+    </Pressable>;
+  };
+
+  // Very large text: labels only, in rows, with a solid highlight instead of the lens.
+  if (largeText) {
+    const geometry = getBloomDockGeometry(width - insets.left - insets.right, fontScale, routes.length);
+    return <View style={[styles.dockRow, { paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <View testID="bloom-glass-dock" style={[styles.pill, { width: geometry.width, borderRadius: 26, padding: 6 }]}>
+        <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={26} />
         <View accessibilityRole="tablist">
           {Array.from({ length: Math.ceil(routes.length / geometry.columns) }, (_, row) => <View key={row} style={styles.items}>
-          {routes.slice(row * geometry.columns, (row + 1) * geometry.columns).map((route) => {
-            const options = descriptors[route.key].options;
-            const focused = route.key === activeKey;
-            const color = focused ? palette.accent : palette.foreground;
-            const label = typeof options.tabBarLabel === "string" ? options.tabBarLabel : options.title ?? route.name;
-            return <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={options.tabBarAccessibilityLabel ?? label} testID={options.tabBarButtonTestID} onPress={() => {
-              const event = tabNavigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) tabNavigation.navigate(route.name, route.params);
-            }} onLongPress={() => tabNavigation.emit({ type: "tabLongPress", target: route.key })} style={({ pressed }) => [styles.item, { width: geometry.itemWidth, minHeight: geometry.itemHeight, opacity: pressed ? 0.68 : 1 }]}>
-              {!geometry.largeText ? <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{options.tabBarIcon?.({ focused, color, size: 22 })}</View> : null}
-              <BloomText style={[styles.label, { color, fontFamily: focused ? bloomFonts.semibold : bloomFonts.medium, fontSize: geometry.largeText ? 14 : 12 }]}>{label}</BloomText>
-            </Pressable>;
-          })}
+            {routes.slice(row * geometry.columns, (row + 1) * geometry.columns).map((route, i) => item(route, row * geometry.columns + i, geometry.itemWidth))}
           </View>)}
         </View>
       </View>
+      {action ? <ActionButton action={action} blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} /> : null}
+    </View>;
+  }
+
+  const active = routes[Math.max(0, activeIndex)];
+  const lensScaleY = stretch.interpolate({ inputRange: [1, 1.4], outputRange: [1, 0.86], extrapolate: "clamp" });
+  const lensPress = press.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
+  return <View style={[styles.dockRow, styles.splitRow, { paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]}>
+    <View ref={pillRef} testID="bloom-glass-dock" collapsable={false} onLayout={() => pillRef.current?.measureInWindow((x) => { pillX.current = x; })}
+      style={[styles.pill, { width: minimized ? DOCK_HEIGHT : split.pillWidth, height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2, shadowColor: palette.foreground }]} {...dragHandlers}>
+      <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={DOCK_HEIGHT / 2} />
+      {!minimized && activeIndex >= 0 ? <Animated.View testID="bloom-dock-lens" pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={[styles.lens, { width: split.itemWidth, height: split.itemHeight, borderRadius: split.itemHeight / 2, backgroundColor: palette.dockSelection, borderColor: palette.rim, transform: [{ translateX: position }, { scaleX: Animated.multiply(stretch, lensPress) }, { scaleY: Animated.multiply(lensScaleY, lensPress) }] }]}>
+        <LinearGradient colors={[palette.lens, "transparent"]} pointerEvents="none" style={styles.lensSheen} />
+      </Animated.View> : null}
+      <View accessibilityRole="tablist" style={styles.items}>
+        {minimized && active ? item(active, Math.max(0, activeIndex), DOCK_HEIGHT - DOCK_PADDING * 2, true) : routes.map((route, index) => item(route, index, split.itemWidth))}
+      </View>
     </View>
+    {action ? <ActionButton action={action} blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} /> : null}
   </View>;
+}
+
+function ActionButton({ action, blur, dark, palette, blurTarget }: { action: DockAction; blur: boolean; dark: boolean; palette: MobilePalette; blurTarget: React.RefObject<View | null> }) {
+  return <Pressable testID="bloom-dock-action" accessibilityRole="button" accessibilityLabel={action.label} onPress={action.onPress}
+    style={({ pressed }) => [styles.action, { shadowColor: palette.foreground, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+    <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={DOCK_HEIGHT / 2} />
+    <View accessible={false} importantForAccessibility="no-hide-descendants">{action.icon}</View>
+  </Pressable>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scene: { flex: 1, minHeight: 0, overflow: "hidden" },
   dockRow: { flexShrink: 0, alignItems: "center", paddingTop: 8 },
-  shadow: { shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 6 },
-  dock: { padding: 6, borderWidth: 1, overflow: "hidden" },
-  tint: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
-  reflection: { position: "absolute", left: 0, right: 0, top: 0, height: 19 },
-  innerRim: { position: "absolute", top: 2, left: 2, right: 2, bottom: 2, borderWidth: StyleSheet.hairlineWidth },
-  // Explicit rows keep fractional Yoga widths from wrapping the final tab and
-  // making the rendered dock taller than the inset reserved by its scenes.
+  splitRow: { flexDirection: "row", justifyContent: "center", gap: DOCK_GAP },
+  pill: { padding: DOCK_PADDING, overflow: "hidden", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 18, elevation: 6 },
+  // Explicit rows keep fractional Yoga widths from wrapping the final tab.
   items: { flexDirection: "row", flexWrap: "nowrap" },
-  selection: { position: "absolute", left: 6, top: 6, borderWidth: 1, overflow: "hidden" },
-  selectionReflection: { position: "absolute", top: 0, left: 0, right: 0, height: 14 },
-  item: { justifyContent: "center", alignItems: "center", paddingHorizontal: 4, paddingVertical: 7, gap: 3 },
-  label: { textAlign: "center", lineHeight: 18, flexShrink: 1 },
+  lens: { position: "absolute", left: DOCK_PADDING, top: DOCK_PADDING, borderWidth: 1, overflow: "hidden" },
+  lensSheen: { position: "absolute", top: 0, left: 0, right: 0, height: 22 },
+  item: { justifyContent: "center", alignItems: "center", paddingHorizontal: 2, gap: 2 },
+  label: { textAlign: "center", flexShrink: 1 },
+  action: { width: DOCK_HEIGHT, height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2, overflow: "hidden", alignItems: "center", justifyContent: "center", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 18, elevation: 6 },
 });
