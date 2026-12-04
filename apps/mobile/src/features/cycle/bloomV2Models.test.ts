@@ -124,6 +124,13 @@ describe("Today model", () => {
     expect(getPeriodCardState({ today: "2026-12-04", periods, ...periodTimingFromDashboard(v2("personalized")) })).toEqual({ kind: "due" });
   });
 
+  it("sizes the ring from V2 prediction timing when cycleInfo is absent", () => {
+    expect(ringFromDashboard({ calendarDate: "2026-12-04", cycleStateV1: { phase: "follicular", cycleDay: 10, status: "estimated" }, cycleInfo: null, periodPredictionV2: { status: "personalized", pointDate: "2026-12-30", earliestDate: "2026-12-28" } }))
+      .toEqual({ day: 10, length: 35, phase: "follicular" });
+    expect(ringFromDashboard({ calendarDate: "2026-12-04", cycleStateV1: { phase: "follicular", cycleDay: 10, status: "estimated" }, cycleInfo: null, periodPredictionV2: { status: "paused", pointDate: null, earliestDate: null } }))
+      .toEqual({ day: 10, length: 28, phase: "follicular" });
+  });
+
   it("titles the day by role without guessing pronouns", () => {
     expect(todayTitle({ day: 19, length: 29, phase: "luteal" }, "primary")).toBe("Day 19, luteal");
     expect(todayTitle({ day: 2, length: 29, phase: "menstruation" }, "primary")).toBe("Day 2 of your period");

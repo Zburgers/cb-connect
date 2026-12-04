@@ -26,10 +26,16 @@ export function ringFromDashboard(data: DashboardLike): TodayRing | null {
   const phase = toPhaseKey(fromState ? data.cycleStateV1?.phase : info?.phase);
   const rawDay = fromState ? data.cycleStateV1?.cycleDay : info?.cycleDay;
   if (!phase || typeof rawDay !== "number" || rawDay < 1) return null;
-  const until = typeof info?.daysUntilNextPeriod === "number" && typeof info.cycleDay === "number"
-    ? info.cycleDay + info.daysUntilNextPeriod - 1
-    : 28;
-  const length = Math.min(45, Math.max(21, until, rawDay));
+  // Expected cycle length = days already in this cycle + days until the next
+  // predicted start. V2 serves timing in periodPredictionV2 (cycleInfo is null).
+  const v2 = data.periodPredictionV2;
+  let expected: number | null = null;
+  if (v2 && ACTIVE_V2.has(String(v2.status)) && isDateOnly(v2.pointDate) && isDateOnly(data.calendarDate)) {
+    expected = rawDay - 1 + daysBetween(v2.pointDate, data.calendarDate);
+  } else if (typeof info?.daysUntilNextPeriod === "number" && typeof info.cycleDay === "number") {
+    expected = info.cycleDay + info.daysUntilNextPeriod - 1;
+  }
+  const length = Math.min(45, Math.max(21, expected ?? 28, rawDay));
   return { day: rawDay, length, phase };
 }
 
