@@ -21,7 +21,7 @@ import { partnerDisplayName, TodayHeader } from "../home/TodayHeader";
 import { CycleRing } from "./CycleRing";
 import { PeriodCard } from "./PeriodCard";
 import { isDateOnly } from "./cycleVisualModel";
-import { ringFromDashboard, todayEyebrow, todayTitle } from "./todayModel";
+import { periodTimingFromDashboard, ringFromDashboard, todayEyebrow, todayTitle } from "./todayModel";
 import {
   getCycleDashboardPresentation,
   nextCalendarDate,
@@ -119,7 +119,7 @@ export function CycleDashboardView({ model, data, palette }: {
       <Text style={[bloomType.label, { color: palette.faint }]}>{todayEyebrow(data.calendarDate, partnerName).toUpperCase()}</Text>
       <Text accessibilityRole="header" style={[bloomType.display, { color: palette.foreground }]}>{todayTitle(ring, model.role)}</Text>
     </View>
-    {model.role === "primary" && isDateOnly(data.calendarDate) ? <PeriodCard palette={palette} today={data.calendarDate} daysUntilNextPeriod={data.cycleInfo?.daysUntilNextPeriod} predictedNextPeriodStart={data.cycleInfo?.predictedNextPeriodStart} /> : null}
+    {model.role === "primary" && isDateOnly(data.calendarDate) ? <PeriodCard palette={palette} today={data.calendarDate} {...periodTimingFromDashboard(data)} /> : null}
     {ring ? <CycleRing day={ring.day} length={ring.length} phase={ring.phase} palette={palette} /> : null}
     {model.message ? <BloomNotice palette={palette}>{model.message}</BloomNotice> : null}
     {model.state ? <CycleCardView card={model.state} palette={palette} hero={!ring} /> : null}

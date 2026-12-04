@@ -10,7 +10,7 @@ const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
 const LEGEND: { phase: PhaseKey; label: string }[] = [
   { phase: "menstruation", label: "Period" },
   { phase: "follicular", label: "Follicular" },
-  { phase: "ovulation", label: "Fertile" },
+  { phase: "ovulation", label: "Ovulation (est.)" },
   { phase: "luteal", label: "Luteal" },
 ];
 
@@ -59,7 +59,7 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
           const color = cell.phase ? palette.phase[cell.phase] : null;
           const background = cell.logged ? palette.phase.menstruation : color ? tint(color, cell.estimate ? 0.13 : 0.26) : "transparent";
           const textColor = cell.logged ? "#FFFFFF" : cell.phase === "menstruation" ? palette.accentInk : cell.estimate ? palette.faint : palette.foreground;
-          return <View key={cell.date} accessible accessibilityLabel={`${cell.day}${cell.today ? ", today" : ""}${cell.logged ? ", period logged" : cell.phase ? `, ${cell.estimate ? "estimated " : ""}${LEGEND.find((item) => item.phase === cell.phase)?.label.toLowerCase()}` : ""}`}
+          return <View key={cell.date} accessible accessibilityLabel={`${cell.day}${cell.today ? ", today" : ""}${cell.logged ? ", period logged" : cell.phase ? `, ${cell.phase === "ovulation" ? "estimated ovulation window" : `${cell.estimate ? "estimated " : ""}${LEGEND.find((item) => item.phase === cell.phase)?.label.toLowerCase()}`}` : ""}`}
             style={[styles.cell, { backgroundColor: background },
               cell.runStart ? styles.capStart : null, cell.runEnd ? styles.capEnd : null]}>
             <View style={[styles.dayBubble, cell.today ? { borderWidth: 2, borderColor: cell.logged ? "#FFFFFF" : palette.foreground } : null]}>
@@ -71,7 +71,7 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
       <View style={styles.legend}>
         {(estimatesAllowed ? LEGEND : LEGEND.slice(0, 1)).map((item) => <View key={item.phase} style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.phase[item.phase] }]} /><Text style={[styles.legendText, { color: palette.muted }]}>{item.label}</Text></View>)}
       </View>
-      <Text style={[styles.footnote, { color: palette.faint }]}>{estimatesAllowed ? "Lighter days ahead are estimates." : "Estimates are off or unavailable, so only logged days are shown."}</Text>
+      <Text style={[styles.footnote, { color: palette.faint }]}>{estimatesAllowed ? "Phases are calendar estimates and do not confirm ovulation. Lighter days ahead are further out." : "Estimates are off or unavailable, so only logged days are shown."}</Text>
     </View>
     <View style={styles.stats}>
       <Stat palette={palette} value={stats.cycleLength ?? configuredCycle ?? null} label="day cycle" />

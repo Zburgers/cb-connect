@@ -5,7 +5,7 @@ vi.mock("expo-linear-gradient", () => ({ LinearGradient: "LinearGradient" }));
 vi.mock("react-native", () => ({ StyleSheet: { create: <T,>(s: T) => s, absoluteFill: {} }, Animated: {}, Easing: {}, Modal: "Modal", Platform: { OS: "android", Version: 36 }, Pressable: "Pressable", View: "View", Text: "Text", useWindowDimensions: () => ({ width: 390, height: 844 }), AccessibilityInfo: {} }));
 
 import { ringDotPhase, addDays, buildCalendarMonth, daysBetween, findOverlap, formatRange, getCycleStats, getPeriodCardState, phaseForCycleDay, ringDots } from "./cycleVisualModel";
-import { calendarEstimatesAllowed, ringFromDashboard, todayEyebrow, todayTitle } from "./todayModel";
+import { calendarEstimatesAllowed, periodTimingFromDashboard, ringFromDashboard, todayEyebrow, todayTitle } from "./todayModel";
 import { getMoodPresentation, phaseFromDashboard, TOGETHER_BOOST } from "../../components/moodModel";
 import { getDockActionKind, getDockRoutes } from "../../navigation/dockRoutes";
 import { placeReactionPicker } from "../chat/ReactionPicker";
@@ -112,6 +112,16 @@ describe("Today model", () => {
     expect(ringFromDashboard({ cycleStateV1: { phase: null, cycleDay: null }, cycleInfo: { phase: "luteal", cycleDay: 20, daysUntilNextPeriod: 9 } })).toBeNull();
     expect(ringFromDashboard({ cycleStateV1: null, cycleInfo: { phase: "luteal", cycleDay: 20, daysUntilNextPeriod: 9 } })).toEqual({ day: 20, length: 28, phase: "luteal" });
     expect(ringFromDashboard({ cycleStateV1: { phase: "menstruation", cycleDay: 2 } })).toEqual({ day: 2, length: 28, phase: "menstruation" });
+  });
+
+  it("takes period-card timing from prediction V2 when the server serves it, and none when paused", () => {
+    const v2 = (status: string) => ({ calendarDate: "2026-12-04", cycleInfo: null, periodPredictionV2: { status, pointDate: "2026-12-06", earliestDate: "2026-12-05" } });
+    expect(periodTimingFromDashboard(v2("personalized"))).toEqual({ daysUntilNextPeriod: 1, predictedNextPeriodStart: "2026-12-06" });
+    expect(periodTimingFromDashboard({ ...v2("paused"), periodPredictionV2: { status: "paused", pointDate: null, earliestDate: null } })).toEqual({ daysUntilNextPeriod: null, predictedNextPeriodStart: null });
+    expect(periodTimingFromDashboard({ cycleInfo: { daysUntilNextPeriod: 9, predictedNextPeriodStart: "2026-12-13" } })).toEqual({ daysUntilNextPeriod: 9, predictedNextPeriodStart: "2026-12-13" });
+    expect(calendarEstimatesAllowed({ cycleStateV1: null, cycleInfo: null, periodPredictionV2: { status: "configured" } })).toBe(true);
+    expect(calendarEstimatesAllowed({ cycleStateV1: null, cycleInfo: null, periodPredictionV2: { status: "unavailable" } })).toBe(false);
+    expect(getPeriodCardState({ today: "2026-12-04", periods, ...periodTimingFromDashboard(v2("personalized")) })).toEqual({ kind: "due" });
   });
 
   it("titles the day by role without guessing pronouns", () => {
