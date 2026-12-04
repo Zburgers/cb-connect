@@ -2,6 +2,7 @@ import React from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { BloomText as Text } from "../components/BloomText";
 import type { MobilePalette } from "../theme/tokens";
@@ -20,10 +21,10 @@ export function Eyebrow({ palette, children, color, style }: { palette: MobilePa
 }
 
 /** Serif headline; `italic` renders after `text` in the italic face, like "Day 27, *luteal*". */
-export function Title({ palette, text, italic, after, size = 31, style }: { palette: MobilePalette; text: string; italic?: string | null; after?: string; size?: number; style?: StyleProp<TextStyle> }) {
+export function Title({ palette, text, italic, after, size = 31, style, italicColor }: { palette: MobilePalette; text: string; italic?: string | null; after?: string; size?: number; style?: StyleProp<TextStyle>; italicColor?: string }) {
   const metrics = { fontSize: size, lineHeight: Math.round(size * 1.12) };
   return <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }, metrics, style]}>
-    {text}{italic ? <Text style={[metrics, { fontFamily: bloomFonts.displayItalic }]}>{italic}</Text> : null}{after ?? null}
+    {text}{italic ? <Text style={[metrics, { fontFamily: bloomFonts.displayItalic }, italicColor ? { color: italicColor } : null]}>{italic}</Text> : null}{after ?? null}
   </Text>;
 }
 
@@ -148,7 +149,7 @@ export function ListRow({ palette, icon, iconColor, label, sub, meta, trailing, 
 /** iOS-style toggle in the prototype's green. */
 export function Toggle({ palette, value, onValueChange, accessibilityLabel, disabled }: { palette: MobilePalette; value: boolean; onValueChange: (next: boolean) => void; accessibilityLabel: string; disabled?: boolean }) {
   return <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} accessibilityState={{ checked: value, disabled }} disabled={disabled} onPress={() => onValueChange(!value)}
-    hitSlop={8} style={[styles.toggle, { backgroundColor: value ? palette.online : palette.rule, opacity: disabled ? 0.5 : 1 }]}>
+    hitSlop={8} style={[styles.toggle, { backgroundColor: value ? palette.online : palette.toggleOff, opacity: disabled ? 0.5 : 1 }]}>
     <View style={[styles.knob, { transform: [{ translateX: value ? 18 : 0 }] }]} />
   </Pressable>;
 }
@@ -156,19 +157,96 @@ export function Toggle({ palette, value, onValueChange, accessibilityLabel, disa
 const nativeGlass = Platform.OS === "ios" && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /**
+ * One transparency level for all native glass: Apple's "clear" glass with a
+ * light tint, a step more see-through than "regular" but still legible.
+ * Sheets get a denser tint so their text stays easy to read.
+ */
+/** Android 12+: Kyant0's AndroidLiquidGlass (refraction + blur) via expo-liquid-glass-native. */
+export const androidLiquidGlass = Platform.OS === "android" && Number(Platform.Version) >= 31;
+
+// Loaded lazily and only on Android: the module looks up its native view on import.
+type AndroidGlassView = typeof import("expo-liquid-glass-native").ExpoLiquidGlassNativeView;
+const AndroidGlassNative: AndroidGlassView | null = androidLiquidGlass
+  ? (require("expo-liquid-glass-native") as typeof import("expo-liquid-glass-native")).ExpoLiquidGlassNativeView
+  : null;
+
+/**
+ * Android liquid glass as a background layer only. Controls render above it
+ * in the normal React tree (the library's own overlay window would lose
+ * navigation and app context).
+ */
+export function AndroidGlass({ dark, radius, style, strong = false }: { dark: boolean; radius: number; style?: StyleProp<ViewStyle>; strong?: boolean }) {
+  if (!AndroidGlassNative) return null;
+  return <AndroidGlassNative
+    tint={dark ? "#2A2C40" : "#FFFFFF"}
+    surfaceColor={dark ? (strong ? "#8C1E1F2F" : "#4D1E1F2F") : (strong ? "#8CFFFDFB" : "#40FFFDFB")}
+    blurRadius={strong ? 10 : 6}
+    lensX={Math.min(40, radius)}
+    lensY={Math.min(40, radius)}
+    cornerRadius={radius}
+    useRealtimeCapture
+    pointerEvents="none"
+    style={[{ borderRadius: radius, overflow: "hidden" }, style]} />;
+}
+
+export function glassTint(dark: boolean, strong = false): string {
+  if (strong) return dark ? "rgba(22, 23, 36, 0.52)" : "rgba(255, 253, 251, 0.5)";
+  return dark ? "rgba(22, 23, 36, 0.30)" : "rgba(255, 253, 251, 0.30)";
+}
+
+/**
  * A floating glass surface (composer, headers, toasts): Apple's Liquid Glass
  * on iOS 26+, a soft blur with a hairline edge elsewhere.
  */
-export function GlassPanel({ dark, palette, radius, style, children, reduceTransparency = false, interactive = false }: { dark: boolean; palette: MobilePalette; radius: number; style?: StyleProp<ViewStyle>; children: React.ReactNode; reduceTransparency?: boolean; interactive?: boolean }) {
+export function GlassPanel({ dark, palette, radius, style, children, reduceTransparency = false, interactive = false, blurTarget, strong = false }: {
+  dark: boolean; palette: MobilePalette; radius: number; style?: StyleProp<ViewStyle>; children: React.ReactNode;
+  reduceTransparency?: boolean; interactive?: boolean;
+  /** Android blur source (expo-blur BlurTargetView). Without it Android uses a tinted pane. */
+  blurTarget?: React.RefObject<View | null>;
+  /** Denser fill for large surfaces such as sheets, so text stays readable. */
+  strong?: boolean;
+}) {
   if (nativeGlass && !reduceTransparency) {
-    return <GlassView glassEffectStyle="regular" isInteractive={interactive} colorScheme={dark ? "dark" : "light"} style={[{ borderRadius: radius }, style]}>{children}</GlassView>;
+    return <GlassView glassEffectStyle="clear" tintColor={glassTint(dark, strong)} isInteractive={interactive} colorScheme={dark ? "dark" : "light"} style={[{ borderRadius: radius }, style]}>{children}</GlassView>;
+  }
+  if (androidLiquidGlass && !reduceTransparency) {
+    return <View style={[{ borderRadius: radius }, style]}>
+      <AndroidGlass dark={dark} radius={radius} strong={strong} style={StyleSheet.absoluteFill} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: dark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.7)" }]} />
+      {children}
+    </View>;
   }
   return <View style={[{ borderRadius: radius, overflow: "hidden" }, style]}>
-    {!reduceTransparency ? <BlurView intensity={dark ? 40 : 34} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} style={StyleSheet.absoluteFill} /> : null}
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: reduceTransparency ? palette.surface : palette.dockTint }]} />
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.rimSoft }]} />
+    <GlassBackdrop dark={dark} palette={palette} radius={radius} reduceTransparency={reduceTransparency} blurTarget={blurTarget} strong={strong} />
     {children}
   </View>;
+}
+
+/**
+ * Liquid Glass as closely as Android (and pre-26 iOS) allow: a real blur where
+ * available, a light tint, a specular highlight along the top edge and a
+ * hairline rim that is brighter at the top, like Apple's material.
+ */
+export function GlassBackdrop({ dark, palette, radius, reduceTransparency = false, blurTarget, strong = false }: { dark: boolean; palette: MobilePalette; radius: number; reduceTransparency?: boolean; blurTarget?: React.RefObject<View | null>; strong?: boolean }) {
+  const canBlur = !reduceTransparency && (Platform.OS === "ios" || (Platform.OS === "android" && Number(Platform.Version) >= 31 && Boolean(blurTarget)));
+  const fill = reduceTransparency || !canBlur
+    ? (dark ? (strong ? "rgba(34, 35, 52, 0.96)" : "rgba(40, 42, 62, 0.86)") : (strong ? "rgba(255, 253, 251, 0.96)" : "rgba(255, 253, 251, 0.82)"))
+    : (dark ? (strong ? "rgba(30, 31, 47, 0.46)" : "rgba(40, 42, 62, 0.2)") : (strong ? "rgba(255, 253, 251, 0.5)" : "rgba(255, 255, 255, 0.16)"));
+  return <>
+    {canBlur ? <BlurView intensity={dark ? 40 : 36} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}
+      {...(Platform.OS === "android" ? { blurTarget, blurMethod: "dimezisBlurViewSdk31Plus" as const, blurReductionFactor: 2 } : {})}
+      pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
+    <LinearGradient pointerEvents="none" colors={dark ? ["rgba(255,255,255,0.10)", "rgba(255,255,255,0)"] : ["rgba(255,255,255,0.55)", "rgba(255,255,255,0)"]}
+      start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.45 }} style={StyleSheet.absoluteFill} />
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+      borderRadius: radius, borderWidth: StyleSheet.hairlineWidth * 2,
+      borderTopColor: dark ? "rgba(255,255,255,0.26)" : "rgba(255,255,255,0.95)",
+      borderLeftColor: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.55)",
+      borderRightColor: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.55)",
+      borderBottomColor: dark ? "rgba(255,255,255,0.06)" : "rgba(120,90,70,0.10)",
+    }]} />
+  </>;
 }
 
 export function withAlpha(hex: string, alpha: number): string {

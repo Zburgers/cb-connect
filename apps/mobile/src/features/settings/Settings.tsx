@@ -352,7 +352,7 @@ function ProfileSettings({
           if (!preference) return null;
           const scheduledTimeNeedsSave = purpose === "period_window_approaching" && !preference.inAppEnabled && (reminderTime !== savedReminderTime || !savedReminderTime);
           const label = getNotificationPurposeLabel(purpose);
-          return <ListRow key={purpose} palette={palette} icon={purpose === "period_window_approaching" ? "time-outline" : "notifications-outline"} label={label}
+          return <ListRow key={purpose} palette={palette} icon={PURPOSE_ICONS[purpose] ?? "notifications-outline"} label={label}
             last={index === visiblePurposes.length - 1 && !cycleWindowPreference}
             trailing={<Toggle palette={palette} accessibilityLabel={label} value={preference.inAppEnabled} disabled={busy || scheduledTimeNeedsSave}
               onValueChange={(value) => void run(() => updatePreference({ purpose, inAppEnabled: value, ...(preference.localReminderTime === undefined ? {} : { localReminderTime: preference.localReminderTime }) }))} />} />;
@@ -444,6 +444,15 @@ function ProfileSettings({
     </BloomScreen>
   );
 }
+
+const PURPOSE_ICONS: Partial<Record<NotificationPurpose, React.ComponentProps<typeof Ionicons>["name"]>> = {
+  partner_linked: "link-outline",
+  partner_message: "chatbubble-outline",
+  partner_nudge: "heart-outline",
+  partner_chat_cleared: "chatbubbles-outline",
+  connected_since_updated: "calendar-outline",
+  period_window_approaching: "time-outline",
+};
 
 function Stepper({ palette, label, value, unit, min, max, disabled, onDecrease, onIncrease }: { palette: MobilePalette; label: string; value: number; unit: string; min: number; max: number; disabled: boolean; onDecrease: () => void; onIncrease: () => void }) {
   return <View style={[styles.stepper, { borderColor: palette.rule, backgroundColor: palette.card }]}>

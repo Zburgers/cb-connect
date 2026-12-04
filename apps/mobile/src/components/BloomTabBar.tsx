@@ -13,6 +13,7 @@ import { BloomText } from "./BloomText";
 import { canUseBloomBlur, DOCK_GAP, DOCK_HEIGHT, DOCK_PADDING, getBloomDockGeometry, getSplitDockGeometry, lensStretch } from "./bloomDockModel";
 import { dockScroll, nextDockMinimized } from "./dockContext";
 import { MoodBackground } from "./MoodBackground";
+import { AndroidGlass, androidLiquidGlass, glassTint, withAlpha } from "../ui/bloom";
 
 type NavigatorLayoutProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>["layout"]>>[0];
 export type DockAction = { label: string; icon: React.ReactNode; onPress: () => void };
@@ -24,6 +25,8 @@ type LayoutProps = NavigatorLayoutProps & {
   phase?: PhaseKey | null;
   together?: boolean;
   action?: DockAction | null;
+  /** Routes that show a small unread dot (e.g. Us when there are unread messages). */
+  badges?: readonly string[];
 };
 
 /**
@@ -31,7 +34,7 @@ type LayoutProps = NavigatorLayoutProps & {
  * dock blurs real content (as in the prototype). Screens leave DOCK_CLEARANCE
  * at the bottom so their last item scrolls clear of the dock.
  */
-export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = null, together = false, action = null, ...navigationProps }: LayoutProps): React.JSX.Element {
+export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = null, together = false, action = null, badges = [], ...navigationProps }: LayoutProps): React.JSX.Element {
   const blurTarget = useRef<View>(null);
   const palette = dark ? mobileColors.dark : mobileColors.light;
   const insets = useSafeAreaInsets();
@@ -77,7 +80,7 @@ export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = n
     </View>
     </BlurTargetView>
     {dockVisible ? <View pointerEvents="box-none" style={styles.dockLayer}>
-      <BloomTabBar {...navigationProps} dark={dark} palette={palette} blurTarget={blurTarget} dockRoutes={dockRoutes} minimized={minimized} onExpand={() => setDockMinimized(false)} action={action} />
+      <BloomTabBar {...navigationProps} dark={dark} palette={palette} blurTarget={blurTarget} dockRoutes={dockRoutes} minimized={minimized} onExpand={() => setDockMinimized(false)} action={action} badges={badges} phase={phase} />
     </View> : null}
   </View>;
 }
@@ -100,7 +103,10 @@ function GlassSurface({ blur, dark, palette, blurTarget, radius }: { blur: boole
 /** A glass shape: native interactive Liquid Glass on iOS 26+, the blur fallback elsewhere. */
 function GlassShape({ style, radius, dark, palette, blur, blurTarget, children, interactive = true, ...rest }: React.ComponentProps<typeof View> & { radius: number; dark: boolean; palette: MobilePalette; blur: boolean; blurTarget: React.RefObject<View | null>; interactive?: boolean }) {
   if (nativeGlass) {
-    return <GlassView {...rest} glassEffectStyle="regular" isInteractive={interactive} colorScheme={dark ? "dark" : "light"} style={[style, { borderRadius: radius }]}>{children}</GlassView>;
+    return <GlassView {...rest} glassEffectStyle="clear" tintColor={glassTint(dark)} isInteractive={interactive} colorScheme={dark ? "dark" : "light"} style={[style, { borderRadius: radius }]}>{children}</GlassView>;
+  }
+  if (androidLiquidGlass && blur) {
+    return <View {...rest} style={style}><AndroidGlass dark={dark} radius={radius} style={StyleSheet.absoluteFill} />{children}</View>;
   }
   return <View {...rest} style={[style, { borderRadius: radius, overflow: "hidden" }]}>
     <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={radius} />
@@ -108,7 +114,7 @@ function GlassShape({ style, radius, dark, palette, blur, blurTarget, children, 
   </View>;
 }
 
-export function BloomTabBar({ state, descriptors, navigation, dark, palette, blurTarget, dockRoutes, minimized = false, onExpand, action = null, keyboardVisible = false }: Omit<LayoutProps, "children" | "showDock" | "phase" | "together"> & {
+export function BloomTabBar({ state, descriptors, navigation, dark, palette, blurTarget, dockRoutes, minimized = false, onExpand, action = null, keyboardVisible = false, badges = [], phase = null }: Omit<LayoutProps, "children" | "showDock" | "together"> & {
   palette: MobilePalette;
   blurTarget: React.RefObject<View | null>;
   minimized?: boolean;
@@ -193,11 +199,14 @@ export function BloomTabBar({ state, descriptors, navigation, dark, palette, blu
     const focused = route.key === activeKey;
     const color = focused ? palette.accent : palette.tab;
     const label = typeof options.tabBarLabel === "string" ? options.tabBarLabel : options.title ?? route.name;
-    return <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={options.tabBarAccessibilityLabel ?? label} testID={options.tabBarButtonTestID}
+    return <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={`${options.tabBarAccessibilityLabel ?? label}${badges.includes(route.name) && !focused ? ", unread" : ""}`} testID={options.tabBarButtonTestID}
       onPress={() => compact ? onExpand?.() : go(index)}
       onLongPress={() => tabNavigation.emit({ type: "tabLongPress", target: route.key })}
       style={({ pressed }) => [styles.item, { width: itemWidth, minHeight: split.itemHeight, opacity: pressed && largeText ? 0.68 : 1 }, largeText && focused ? { backgroundColor: palette.dockSelection, borderRadius: 18 } : null]}>
-      {!largeText ? <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{options.tabBarIcon?.({ focused, color, size: 22 })}</View> : null}
+      {!largeText ? <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {options.tabBarIcon?.({ focused, color, size: 22 })}
+        {badges.includes(route.name) && !focused ? <View style={[styles.badge, { backgroundColor: palette.accent }]} /> : null}
+      </View> : null}
       {!compact ? <BloomText numberOfLines={largeText ? undefined : 1} style={[styles.label, { color, fontFamily: focused ? bloomFonts.semibold : bloomFonts.medium, fontSize: largeText ? 14 : 10.5, lineHeight: largeText ? 18 : 13 }]}>{label}</BloomText> : null}
     </Pressable>;
   };
@@ -226,7 +235,7 @@ export function BloomTabBar({ state, descriptors, navigation, dark, palette, blu
       style={[styles.pillFrame, { width: minimized ? DOCK_HEIGHT : split.pillWidth, height: DOCK_HEIGHT }, nativeGlass ? null : { shadowColor: "#000" }]} {...dragHandlers}>
       <GlassShape radius={DOCK_HEIGHT / 2} dark={dark} palette={palette} blur={blur} blurTarget={blurTarget} style={styles.pillGlass}>
         {!minimized && activeIndex >= 0 ? <Animated.View testID="bloom-dock-lens" pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={[styles.lens, { width: split.itemWidth, height: split.itemHeight, borderRadius: split.itemHeight / 2, backgroundColor: palette.dockSelection, transform: [{ translateX: position }, { scaleX: Animated.multiply(stretch, lensPress) }, { scaleY: Animated.multiply(lensScaleY, lensPress) }] }]} /> : null}
+          style={[styles.lens, { width: split.itemWidth, height: split.itemHeight, borderRadius: split.itemHeight / 2, backgroundColor: phase ? withAlpha(palette.phase[phase], dark ? 0.2 : 0.18) : palette.dockSelection, transform: [{ translateX: position }, { scaleX: Animated.multiply(stretch, lensPress) }, { scaleY: Animated.multiply(lensScaleY, lensPress) }] }]} /> : null}
         <View accessibilityRole="tablist" style={styles.items}>
           {minimized && active ? item(active, Math.max(0, activeIndex), DOCK_HEIGHT - DOCK_PADDING * 2, true) : routes.map((route, index) => item(route, index, split.itemWidth))}
         </View>
@@ -258,6 +267,7 @@ const styles = StyleSheet.create({
   lens: { position: "absolute", left: DOCK_PADDING, top: DOCK_PADDING },
   item: { justifyContent: "center", alignItems: "center", paddingHorizontal: 2, gap: 2 },
   label: { textAlign: "center", flexShrink: 1 },
+  badge: { position: "absolute", top: -1, right: -5, width: 8, height: 8, borderRadius: 4 },
   action: { width: DOCK_HEIGHT, height: DOCK_HEIGHT, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 16 },
   actionGlass: { flex: 1, alignItems: "center", justifyContent: "center" },
 });

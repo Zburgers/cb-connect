@@ -124,7 +124,7 @@ export function HomeNudges({ dark, onSent }: { dark: boolean; onSent?: () => voi
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  emoji: { fontSize: 26 },
+  emoji: { fontSize: 26, lineHeight: 34 },
   tight: { marginTop: 1 },
   dismiss: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   dismissText: { fontSize: 22, lineHeight: 24 },
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   error: { fontFamily: bloomFonts.medium, fontSize: 12.5, lineHeight: 17, marginTop: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   care: { width: "31.5%", flexGrow: 1, height: 78, borderRadius: 18, alignItems: "center", justifyContent: "center", gap: 6 },
-  careEmoji: { fontSize: 23 },
+  careEmoji: { fontSize: 25, lineHeight: 32 },
   careLabel: { fontFamily: bloomFonts.semibold, fontSize: 12.5, lineHeight: 16 },
   go: { marginTop: 16, minHeight: 50, borderRadius: 25 },
 });

@@ -30,7 +30,7 @@ type PainRow = { date: string; painScore: number; tags?: readonly PainTag[]; not
  * "How does today feel?" on Today. One tap saves today's check-in and keeps
  * any tags or note already saved from the full check-in sheet.
  */
-export function FeelCard({ palette }: { palette: MobilePalette }): React.JSX.Element | null {
+export function FeelCard({ palette, accent }: { palette: MobilePalette; accent?: string }): React.JSX.Element | null {
   const online = useConvexConnectionState().isWebSocketConnected;
   const account = useQuery(api.queries.users.getMe, online ? {} : "skip");
   const timeZone = account?.timeZone;
@@ -76,7 +76,7 @@ export function FeelCard({ palette }: { palette: MobilePalette }): React.JSX.Ele
         return <Pressable key={feeling.label} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !online }} accessibilityLabel={`Today feels ${feeling.label.toLowerCase()}`}
           disabled={!online} onPress={() => void choose(feeling)}
           style={({ pressed }) => [styles.option, {
-            borderColor: on ? palette.foreground : palette.rule,
+            borderColor: on ? accent ?? palette.foreground : palette.rule,
             borderWidth: on ? 1.5 : 1,
             backgroundColor: on ? palette.surface : "transparent",
             transform: [{ scale: pressed ? 0.95 : 1 }],

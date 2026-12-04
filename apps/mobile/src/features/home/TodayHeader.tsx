@@ -8,7 +8,7 @@ import { api } from "../../convex/api";
 import { AccessContext } from "../../navigation/accessContext";
 import type { MobilePalette } from "../../theme/tokens";
 import { bloomFonts } from "../../theme/typography";
-import { usePartnerPresent } from "./usePartnerPresent";
+import { usePartnerPresence } from "./usePartnerPresent";
 import { LinearGradient } from "expo-linear-gradient";
 import { useInboxUnread } from "../notifications/useInboxUnread";
 
@@ -27,10 +27,10 @@ export function TodayHeader({ palette }: { palette: MobilePalette }): React.JSX.
   const linked = access === "primary" || access === "partner";
   const me = useQuery(api.queries.users.getMe, {});
   const couple = useQuery(api.queries.couples.getCoupleStatus, linked ? {} : "skip");
-  const together = usePartnerPresent(linked);
+  const { present: together, lastHere } = usePartnerPresence(linked);
   const partnerName = linked ? partnerDisplayName(couple?.partner) : null;
   const unread = useInboxUnread();
-  return <TodayHeaderView palette={palette} myName={me?.preferredName || me?.name || null} myImage={me?.imageUrl ?? null} partnerImage={couple?.partner?.imageUrl ?? null} partnerName={partnerName} linked={linked} together={together} unread={unread} />;
+  return <TodayHeaderView palette={palette} myName={me?.preferredName || me?.name || null} myImage={me?.imageUrl ?? null} partnerImage={couple?.partner?.imageUrl ?? null} partnerName={partnerName} linked={linked} together={together} unread={unread} lastHere={lastHere} />;
 }
 
 /** The prototype's two avatar gradients: you (coral) and your partner (indigo). */
@@ -48,7 +48,8 @@ export function Avatar({ name, who, size = 32, ring, imageUrl }: { name: string 
   </LinearGradient>;
 }
 
-export function TodayHeaderView({ palette, myName, partnerName, linked, together, unread = false, myImage = null, partnerImage = null }: {
+export function TodayHeaderView({ palette, myName, partnerName, linked, together, unread = false, myImage = null, partnerImage = null, lastHere = null }: {
+  lastHere?: string | null;
   myImage?: string | null;
   partnerImage?: string | null;
   palette: MobilePalette;
@@ -73,7 +74,7 @@ export function TodayHeaderView({ palette, myName, partnerName, linked, together
           <Text style={[styles.name, { color: palette.foreground }]}>
             {linked ? <>{together ? <Text style={{ color: palette.online }}>● </Text> : null}{together ? `${partnerName ?? "Your partner"} is here` : partnerName ?? "Your partner"}</> : "Just you"}
           </Text>
-          <Text style={[styles.sub, { color: palette.faint }]}>{linked ? together ? "Together now" : "Away right now" : "Invite a partner, optional"}</Text>
+          <Text style={[styles.sub, { color: palette.faint }]}>{linked ? together ? "Together now" : lastHere ?? "Away right now" : "Invite a partner, optional"}</Text>
         </View>
       </Pressable>
     </Link>

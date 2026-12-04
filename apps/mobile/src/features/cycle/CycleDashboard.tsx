@@ -17,6 +17,7 @@ import { mobileColors, moodPalettes, type MobilePalette } from "../../theme/toke
 import { bloomFonts } from "../../theme/typography";
 import { Card, CardBody, CardTitle, Eyebrow, NotePill, Title } from "../../ui/bloom";
 import { FeelCard } from "../home/FeelCard";
+import { getHomeSupportPresentation } from "../home/HomeModel";
 import { NudgeReceivedCard } from "../home/HomeNudges";
 import { partnerDisplayName, TodayHeader } from "../home/TodayHeader";
 import { CycleRing } from "./CycleRing";
@@ -117,11 +118,12 @@ export function CycleDashboardView({ model, data, palette }: {
   const partnerName = partner ? partnerDisplayName(couple?.partner) ?? "Your partner" : null;
   const title = todayTitleParts(ring, model.role, partnerName);
   const note = predictionNote(data);
+  const support = getHomeSupportPresentation(data);
   return <BloomScreen palette={palette}>
     <TodayHeader palette={palette} />
     <View style={styles.heading}>
       <Eyebrow palette={palette}>{todayEyebrow(data.calendarDate, null)}</Eyebrow>
-      <Title palette={palette} text={title.text} italic={title.italic} after={title.after} />
+      <Title palette={palette} text={title.text} italic={title.italic} after={title.after} italicColor={ring ? palette.phaseInk[ring.phase] : undefined} />
     </View>
     {!partner && isDateOnly(data.calendarDate) ? <PeriodCard palette={palette} today={data.calendarDate} {...periodTimingFromDashboard(data)} /> : null}
     {ring ? <View style={styles.ringBlock}>
@@ -130,18 +132,33 @@ export function CycleDashboardView({ model, data, palette }: {
       {ring.phase === "ovulation" ? <Text style={[styles.fine, { color: palette.faint }]}>A calendar estimate. It does not confirm ovulation.</Text> : null}
     </View> : <StatusCard palette={palette} card={model.state ?? model.prediction} message={model.message} />}
     {ring && !note && model.prediction ? <StatusCard palette={palette} card={model.prediction} compact /> : null}
-    {!partner ? <FeelCard palette={palette} /> : null}
-    {ring ? <TipCard palette={palette} ring={ring} partner={partner} /> : null}
+    {!partner ? <FeelCard palette={palette} accent={ring ? palette.phaseInk[ring.phase] : undefined} /> : null}
+    {support.painTip ? <SupportCard palette={palette} tip={support.painTip} /> : ring ? <TipCard palette={palette} ring={ring} partner={partner} /> : null}
     {partner && ring ? <HelpCard palette={palette} ring={ring} today={data.calendarDate ?? ""} /> : null}
     <NudgeReceivedCard palette={palette} />
-    {partner ? <SharedCard palette={palette} name={partnerName ?? "Your partner"} pain={data.painData ?? null} /> : null}
+    {partner ? <SharedCard palette={palette} name={partnerName ?? "Your partner"} pain={data.painData ?? null} sharing={couple?.sharingSettings ?? null} /> : null}
   </BloomScreen>;
 }
+
+/** The server's pain-support tip (shown when a check-in is 4/10 or more). */
+function SupportCard({ palette, tip }: { palette: MobilePalette; tip: NonNullable<CycleDashboardData["painTip"]> }) {
+  return <Card palette={palette} tint={moodPalettes.menstruation[2]}>
+    <Eyebrow palette={palette} color={palette.accent}>Support for today</Eyebrow>
+    <CardTitle palette={palette} style={styles.supportTitle}>{tip.title}</CardTitle>
+    {tip.suggestions.map((suggestion) => <View key={suggestion} style={styles.supportRow}>
+      <View style={[styles.supportDot, { backgroundColor: palette.phase.menstruation }]} />
+      <Text style={[styles.helpText, { color: palette.foreground }]}>{suggestion}</Text>
+    </View>)}
+    {tip.safetyNote ? <CardBody palette={palette} style={styles.supportNote}>{tip.safetyNote}</CardBody> : null}
+  </Card>;
+}
+
+const TIP_ICONS = { menstruation: "water-outline", follicular: "leaf-outline", ovulation: "sunny-outline", luteal: "moon-outline" } as const;
 
 function TipCard({ palette, ring, partner }: { palette: MobilePalette; ring: TodayRing; partner: boolean }) {
   const [title, body] = PHASE_TIPS[ring.phase][partner ? "partner" : "primary"];
   return <Card palette={palette} tint={moodPalettes[ring.phase][2]} style={styles.tip}>
-    <Ionicons name="leaf-outline" size={21} color={palette.phase.follicular} style={styles.tipIcon} />
+    <Ionicons name={TIP_ICONS[ring.phase]} size={21} color={palette.phaseInk[ring.phase]} style={styles.tipIcon} />
     <View style={styles.flex}>
       <CardTitle palette={palette}>{title}</CardTitle>
       <CardBody palette={palette}>{body}</CardBody>
@@ -170,14 +187,15 @@ function HelpCard({ palette, ring, today }: { palette: MobilePalette; ring: Toda
   </Card>;
 }
 
-function SharedCard({ palette, name, pain }: { palette: MobilePalette; name: string; pain: CycleDashboardData["painData"] | null }) {
+function SharedCard({ palette, name, pain, sharing }: { palette: MobilePalette; name: string; pain: CycleDashboardData["painData"] | null; sharing: { phase: boolean; pain: boolean; periodWrite: boolean } | null }) {
+  const shared = sharing ? [sharing.phase ? "phase and period timing" : null, sharing.pain ? "pain check-ins" : null].filter(Boolean).join(" and ") : "phase and period timing";
   return <Card palette={palette} tint={moodPalettes.neutral[2]}>
     <View style={styles.sharedHead}>
       <Ionicons name="lock-closed-outline" size={15} color={palette.foreground} />
       <CardTitle palette={palette}>What {name} shares</CardTitle>
     </View>
     <CardBody palette={palette}>
-      {pain ? `Today feels ${pain.severity.toLowerCase()} (${pain.score}/10). ` : ""}Phase and period timing. Pain details stay private unless {name} shares them.
+      {pain ? `Today feels ${pain.severity.toLowerCase()} (${pain.score}/10). ` : ""}{shared ? `${name} shares ${shared}.` : `${name} isn’t sharing anything right now.`}{sharing && !sharing.pain ? " Pain details stay private." : ""}
     </CardBody>
   </Card>;
 }
@@ -208,4 +226,8 @@ const styles = StyleSheet.create({
   helpText: { fontFamily: bloomFonts.regular, fontSize: 14.5, lineHeight: 20, flex: 1 },
   sharedHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   statusTitle: { marginTop: 4, marginBottom: 2 },
+  supportTitle: { marginTop: 4, marginBottom: 6 },
+  supportRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 5 },
+  supportDot: { width: 7, aspectRatio: 1, borderRadius: 4, marginTop: 7 },
+  supportNote: { marginTop: 8, fontSize: 12.5 },
 });

@@ -1,10 +1,12 @@
-import { useEffect } from "react";
+import React, { useEffect } from "react";
+import { StyleSheet, View } from "react-native";
+import { AuthScreen } from "../auth/AuthScreen";
 import { useRouter } from "expo-router";
 import { useThemePreference } from "../theme/ThemePreferenceProvider";
-import { DEV_ROUTE, DEV_THEME } from "./devNav";
+import { DEV_ACTION, DEV_ROUTE, DEV_THEME } from "./devNav";
 
 /** See devNav.ts. Renders nothing; does nothing in release builds. */
-export function DevNavigator(): null {
+export function DevNavigator(): React.JSX.Element | null {
   const router = useRouter();
   const { setMode, ready } = useThemePreference();
   useEffect(() => {
@@ -16,5 +18,6 @@ export function DevNavigator(): null {
     if (!__DEV__ || !DEV_THEME || !ready) return;
     void setMode(DEV_THEME).catch(() => undefined);
   }, [ready, setMode]);
+  if (__DEV__ && DEV_ACTION === "preview-signin") return <View style={StyleSheet.absoluteFill}><AuthScreen mode="sign-in" /></View>;
   return null;
 }

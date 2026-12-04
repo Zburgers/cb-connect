@@ -367,6 +367,6 @@ const styles = StyleSheet.create({
   send: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   emojiPicker: { flexDirection: "row", justifyContent: "space-around", flexWrap: "wrap", borderRadius: 22, borderWidth: 1, paddingVertical: 4 },
   reactionButton: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
-  emojiGlyph: { fontSize: 22 },
+  emojiGlyph: { fontSize: 22, lineHeight: 30 },
   error: { alignSelf: "center", fontFamily: bloomFonts.medium, fontSize: 12.5, lineHeight: 17, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, overflow: "hidden" },
 });

@@ -6,7 +6,7 @@ import { Link } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { phaseFromDashboard } from "../../components/moodModel";
 import { Avatar, partnerDisplayName } from "../../features/home/TodayHeader";
-import { usePartnerPresent } from "../../features/home/usePartnerPresent";
+import { usePartnerPresence } from "../../features/home/usePartnerPresent";
 import { bloomFonts } from "../../theme/typography";
 import { AccessContext } from "../../navigation/accessContext";
 import { api } from "../../convex/api";
@@ -19,7 +19,7 @@ export default function ChatRoute(): React.JSX.Element {
   const guard = useQuery(api.queries.mobileAccess.getGuardState, activeRole ? {} : "skip");
   const couple = useQuery(api.queries.couples.getCoupleStatus, activeRole ? {} : "skip");
   const dark = useColorScheme() === "dark";
-  const together = usePartnerPresent(activeRole);
+  const { present: together, lastHere } = usePartnerPresence(activeRole);
   const dashboard = useQuery(api.queries.dashboard.getDashboardData, activeRole ? {} : "skip");
   const phase = phaseFromDashboard(dashboard);
   const palette = dark ? mobileColors.dark : mobileColors.light;
@@ -53,7 +53,7 @@ export default function ChatRoute(): React.JSX.Element {
         </View>
         <View style={styles.who}>
           <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>{name}</Text>
-          <Text style={[styles.presence, { color: palette.muted }]}>{together ? <Text style={{ color: palette.online }}>● </Text> : null}{together ? "Here now" : "Private chat"}</Text>
+          <Text style={[styles.presence, { color: palette.muted }]}>{together ? <Text style={{ color: palette.online }}>● </Text> : null}{together ? "Here now" : lastHere ?? "Private chat"}</Text>
         </View>
         <Link href="/(app)/partner" asChild>
           <Pressable accessibilityRole="button" accessibilityLabel="Partner connection and sharing" style={StyleSheet.flatten([styles.chip, { backgroundColor: palette.accentSoft }])}>

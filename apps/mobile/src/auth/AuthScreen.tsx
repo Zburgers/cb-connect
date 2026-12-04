@@ -15,6 +15,8 @@ import { mobileColors } from "../theme/tokens";
 import { bloomFonts } from "../theme/typography";
 import { BrandMark } from "../components/BrandMark";
 import { MoodBackground } from "../components/MoodBackground";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { GlassPanel } from "../ui/bloom";
 
 export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX.Element {
   const { isLoaded, isSignedIn, signOut } = useAuth();
@@ -79,7 +81,7 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX
       </View>
       <View style={styles.bottom}>
         <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>
-          {isSignIn ? "Two people,\none rhythm." : "Start your\nshared rhythm."}
+          {isSignIn ? "Two people,\none " : "Start your\nshared "}<Text style={{ fontFamily: bloomFonts.displayItalic, fontSize: 44, lineHeight: 48 }}>rhythm.</Text>
         </Text>
         <Text style={[styles.subtitle, { color: palette.muted }]}>
           {isSignIn ? "Track privately. Share only what helps." : "Create your CB Connect account. Nothing is shared until you choose."}
@@ -109,18 +111,20 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={isSignIn ? "Sign in with Clerk" : "Create account with Clerk"}
-          style={({ pressed }) => [styles.button, styles.glass, { backgroundColor: palette.glass, borderColor: palette.rim, shadowColor: palette.foreground, transform: [{ scale: pressed ? 0.98 : 1 }] }, isSubmitting && styles.disabled]}
+          style={({ pressed }) => [styles.glassWrap, { shadowColor: palette.accent, transform: [{ scale: pressed ? 0.98 : 1 }] }, isSubmitting && styles.disabled]}
           disabled={isSubmitting}
           onPress={handleAuth}
         >
-          <LinearGradient pointerEvents="none" colors={palette.reflection} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          {isSubmitting ? (
-            <ActivityIndicator color={palette.foreground} size="small" />
-          ) : (
-            <Text style={[styles.buttonText, { color: palette.foreground }]}>
-              {primaryLabel}
-            </Text>
-          )}
+          <GlassPanel dark={dark} palette={palette} radius={27} interactive style={styles.glassButton}>
+            <LinearGradient pointerEvents="none" colors={dark ? ["rgba(241,159,145,0.18)", "rgba(241,159,145,0.04)"] : ["rgba(255,214,190,0.55)", "rgba(255,240,230,0.15)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 27 }]} />
+            {isSubmitting ? (
+              <ActivityIndicator color={palette.foreground} size="small" />
+            ) : (
+              <Text style={[styles.buttonText, { color: palette.foreground }]}>
+                {primaryLabel}
+              </Text>
+            )}
+          </GlassPanel>
         </Pressable>
 
         <Link href={isSignIn ? "/(auth)/sign-up" : "/(auth)/sign-in"} asChild>
@@ -128,7 +132,7 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX
             <Text style={[styles.buttonText, { color: palette.foreground }]}>{isSignIn ? "Create an account" : "I already have an account"}</Text>
           </Pressable>
         </Link>
-        <Text style={[styles.fine, { color: palette.faint }]}>🔒 Private by default</Text>
+        <View style={styles.fineRow}><Ionicons name="lock-closed-outline" size={13} color={palette.faint} /><Text style={[styles.fine, { color: palette.faint }]}>Private by default</Text></View>
       </View>
     </View>
   );
@@ -144,9 +148,11 @@ const styles = StyleSheet.create({
   notice: { gap: 8 },
   secondaryText: { fontFamily: bloomFonts.regular, fontSize: 14 },
   button: { minHeight: 54, borderRadius: 27, width: "100%", alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  glass: { borderWidth: 1, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.12, shadowRadius: 22, elevation: 4 },
+  glassWrap: { width: "100%", borderRadius: 27, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 22 },
+  glassButton: { minHeight: 54, alignItems: "center", justifyContent: "center" },
+  fineRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, marginTop: 6 },
   secondaryButton: { backgroundColor: "transparent", borderWidth: 1 },
   disabled: { opacity: 0.6 },
   buttonText: { fontFamily: bloomFonts.semibold, fontSize: 16 },
-  fine: { textAlign: "center", fontSize: 12.5, marginTop: 6 },
+  fine: { textAlign: "center", fontSize: 12.5, lineHeight: 17 },
 });

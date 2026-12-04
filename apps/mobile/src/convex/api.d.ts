@@ -231,6 +231,7 @@ export declare const api: {
         paginationOpts: PaginationOptions;
         relationshipGeneration: string;
       }, PaginationResult<MobileMessage>>;
+      readonly unreadSummary: FunctionReference<"query", "public", Record<string, never>, { unreadCount: number }>;
     };
     readonly nudges: {
       readonly latestReceived: FunctionReference<"query", "public", Record<string, never>, {

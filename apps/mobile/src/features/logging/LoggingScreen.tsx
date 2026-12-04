@@ -64,7 +64,7 @@ export function LoggingScreen() {
   const today = online && isValidTimeZone(timeZone) ? localDate(now, timeZone) : null;
   const dateContextReady = today !== null;
   const periodHistory = useQuery(loggingApi.history.getPeriodHistory, online ? {} : "skip");
-  const painHistory = useQuery(loggingApi.history.getPainHistory, online && role === "primary" && today && timeZone
+  const painHistory = useQuery(loggingApi.history.getPainHistory, online && today && timeZone
     ? { startDate: dateDaysAgo(365, now, timeZone), endDate: today }
     : "skip");
   const timelineHistory = useQuery(loggingApi.history.getTimelineHistory, online && today && timeZone
@@ -199,10 +199,12 @@ export function LoggingScreen() {
 
   const removePeriod = (period: NonNullable<typeof periodHistory>[number]) => run(async () => {
     if (!online) throw new Error("offline");
-    if (!factsEnabled) throw new Error("PERIOD_DELETION_UNAVAILABLE");
     if (!periodWritesReady) throw new Error("DATE_CONTEXT_UNAVAILABLE");
     if (role !== "primary" || !period._id || !period.canCorrect || period.authorityVersion === undefined) throw new Error("not authorized");
-    await deletePeriod({ periodEventId: period._id, expectedAuthorityVersion: period.authorityVersion, requireTombstone: true });
+    // Same contract as web: version-checked tombstones when cycle facts are on, a plain delete otherwise.
+    await deletePeriod(factsEnabled
+      ? { periodEventId: period._id, expectedAuthorityVersion: period.authorityVersion, requireTombstone: true }
+      : { periodEventId: period._id });
     setDeleteConfirming(null);
   }, "Period entry removed.");
 
@@ -236,6 +238,7 @@ export function LoggingScreen() {
   const sortedPeriods = useMemo(() => [...(periodHistory ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)), [periodHistory]);
   const ring = ringFromDashboard(dashboard);
   const anchor = ring && today ? { start: addDays(today, -(ring.day - 1)), length: ring.length } : null;
+  const recentCheckIns = useMemo(() => [...(painHistory ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), [painHistory]);
   const checkInDates = useMemo(() => new Set((painHistory ?? []).map((entry) => entry.date)), [painHistory]);
   const editingPeriod = editing ? periodHistory?.find((item) => item._id === editing) ?? null : null;
   const openEdit = (period: NonNullable<typeof periodHistory>[number]) => {
@@ -279,13 +282,23 @@ export function LoggingScreen() {
         const range = period.endDate ? formatRange(period.startDate, period.endDate) : `${formatShortDate(period.startDate)} · ongoing`;
         const days = period.endDate ? daysBetween(period.endDate, period.startDate) + 1 : null;
         const tag = certaintyLabel(period.startCertainty);
+        const who = period.source === "system" ? "auto-ended" : period.createdByViewer ? (partnerView ? "added by you" : null) : `added by ${period.createdByName}`;
         const editable = Boolean(period.canCorrect && period._id && period.authorityVersion !== undefined);
         return <ListRow key={period._id ?? period.startDate} palette={palette} icon="water-outline" iconColor={palette.phase.menstruation}
-          label={range} sub={[days ? `${days} day${days === 1 ? "" : "s"}` : null, tag].filter(Boolean).join(" · ") || null}
+          label={range} sub={[days ? `${days} day${days === 1 ? "" : "s"}` : null, tag, who].filter(Boolean).join(" · ") || null}
           meta={editable ? "Edit" : null} onPress={editable ? () => openEdit(period) : undefined}
           accessibilityLabel={editable ? `Correct period ${range}` : range} last={index === list.length - 1} />;
       })}
     </Card>
+
+    {recentCheckIns.length ? <>
+      <GroupLabel palette={palette}>{partnerView ? "Check-ins they share" : "Recent check-ins"}</GroupLabel>
+      <Card palette={palette} padded={false} style={styles.listCard}>
+        {recentCheckIns.map((entry, index, list) => <ListRow key={entry.date} palette={palette} icon="pulse-outline" iconColor={palette.phase.luteal}
+          label={`${feelingForScore(entry.painScore) ?? "Logged"} · ${entry.painScore}/10`} sub={[formatShortDate(entry.date), entry.tags.map((tag) => painTagLabels[tag] ?? tag).join(", ") || null, !partnerView && entry.note ? `“${entry.note}”` : null].filter(Boolean).join(" · ")}
+          last={index === list.length - 1} />)}
+      </Card>
+    </> : null}
 
     <GroupLabel palette={palette}>More</GroupLabel>
     <Card palette={palette} padded={false} style={styles.listCard}>
@@ -325,7 +338,7 @@ export function LoggingScreen() {
         {factsEnabled && editEndDate && editingPeriod.endCertainty !== "exact" ? <Confirmation label="Confirm this end date is exact" checked={promoteEndCertainty} hint="Leave unchecked to save it as approximate." disabled={disabledPeriod} palette={palette} onPress={() => setPromoteEndCertainty((checked) => !checked)} /> : null}
         {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
         <PillButton palette={palette} label={busy ? "Saving…" : "Save correction"} disabled={disabledPeriod || !editStartDate.trim()} onPress={() => void correct(editingPeriod)} style={styles.go} grow={false} />
-        {role === "primary" && factsEnabled ? deleteConfirming === editingPeriod._id ? <View style={styles.deleteBox}>
+        {role === "primary" ? deleteConfirming === editingPeriod._id ? <View style={styles.deleteBox}>
           <Text accessibilityRole="alert" style={[styles.hint, { color: palette.accentInk }]}>Delete this period? This changes your cycle history.</Text>
           <View style={styles.quick}>
             <PillButton palette={palette} label="Delete" accessibilityLabel="Confirm delete period" disabled={disabledPeriod} onPress={() => void removePeriod(editingPeriod)} />

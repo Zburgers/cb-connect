@@ -1,4 +1,4 @@
-name: iPhone dev client
+name: Mobile dev clients
 
 # Internal UI iteration only. Builds an unsigned *Debug* iPhone app that loads
 # its JavaScript live from a Metro server on the owner's LAN
@@ -6,7 +6,7 @@ name: iPhone dev client
 # phone without a release. Never published; the artifact expires in 3 days.
 # Install: sign and install the IPA with xtool, start Metro on that host
 # (`EXPO_PUBLIC_* ... npx expo start --port 8081`), then open the app.
-run-name: iPhone dev client · ${{ github.ref_name }}
+run-name: Mobile dev clients · ${{ github.ref_name }}
 
 on:
   push:
@@ -89,6 +89,59 @@ jobs:
         with:
           name: ios-dev-client
           path: ${{ runner.temp }}/ios-dev/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  android:
+    name: Build Android dev client (debug, x86_64 emulator)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_MOBILE_ENVIRONMENT: production
+      CB_MOBILE_RELEASE_VERSION: 0.2.0-alpha.29
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure the live public client
+        run: |
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs');
+          const { production } = require('./src/auth/targets.json');
+          const key = 'pk_live_' + Buffer.from(production.issuer + '$').toString('base64url');
+          appendFileSync(process.env.GITHUB_ENV,
+            'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=' + key + '\n' +
+            'EXPO_PUBLIC_CONVEX_URL=' + production.convexUrl + '\n');
+          NODE
+      - name: Build the debug APK (loads JS from Metro at 10.0.2.2:8081)
+        run: |
+          npm install --global npm@11.6.2
+          npm ci --no-audit --no-fund
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1' >/dev/null
+          npx --no-install expo prebuild --platform android --no-install
+          (cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --console=plain)
+          mkdir -p "$RUNNER_TEMP/android-dev"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/android-dev/cb-connect-dev.apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-dev-client
+          path: ${{ runner.temp }}/android-dev/
           if-no-files-found: error
           retention-days: 3
           compression-level: 0

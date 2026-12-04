@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BlurView } from "expo-blur";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import { GlassBackdrop, glassTint } from "../ui/bloom";
 import type { MobilePalette } from "../theme/tokens";
 import { bloomFonts } from "../theme/typography";
 import { useMaterialPreferences } from "../theme/useMaterialPreferences";
 import { BloomText as Text } from "./BloomText";
+
+const nativeGlass = Platform.OS === "ios" && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /**
  * Bottom glass sheet (check-in, care, period entry). The scrim fades while
@@ -41,12 +44,10 @@ export function BloomSheet({ visible, onClose, palette, title, subtitle, childre
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Close ${title}`} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} />
     </Animated.View>
-    <Animated.View style={[styles.sheet, { marginBottom: insets.bottom + 8, shadowColor: "#000", transform: [{ translateY }] }]}>
-      {!reduceTransparency && Platform.OS === "ios"
-        ? <BlurView intensity={60} tint={dark ? "systemThickMaterialDark" : "systemThickMaterialLight"} style={StyleSheet.absoluteFill} />
-        : null}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.sheet, opacity: !reduceTransparency && Platform.OS === "ios" ? 0.55 : 1 }]} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rim, { borderColor: palette.rim }]} />
+    <Animated.View style={[styles.sheet, { marginBottom: insets.bottom + 8, shadowColor: "#000", borderRadius: 34, transform: [{ translateY }] }]}>
+      {nativeGlass && !reduceTransparency
+        ? <GlassView glassEffectStyle="clear" tintColor={glassTint(dark, true)} colorScheme={dark ? "dark" : "light"} style={[StyleSheet.absoluteFill, { borderRadius: 34 }]} />
+        : <GlassBackdrop dark={dark} palette={palette} radius={34} reduceTransparency={reduceTransparency} strong />}
       <View pointerEvents="none" accessible={false} style={[styles.grab, { backgroundColor: palette.faint }]} />
       <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>{title}</Text>
       {subtitle ? <Text style={[styles.subtitle, { color: palette.muted }]}>{subtitle}</Text> : null}
@@ -57,7 +58,6 @@ export function BloomSheet({ visible, onClose, palette, title, subtitle, childre
 
 const styles = StyleSheet.create({
   sheet: { position: "absolute", left: 8, right: 8, bottom: 0, maxHeight: "88%", borderRadius: 34, overflow: "hidden", paddingHorizontal: 18, paddingTop: 10, paddingBottom: 18, shadowOffset: { width: 0, height: -6 }, shadowOpacity: 0.16, shadowRadius: 26, elevation: 16 },
-  rim: { borderRadius: 34, borderWidth: 1 },
   grab: { alignSelf: "center", width: 36, height: 5, borderRadius: 3, opacity: 0.45, marginBottom: 12 },
   title: { fontFamily: bloomFonts.display, fontSize: 25, lineHeight: 29 },
   subtitle: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: 3 },
