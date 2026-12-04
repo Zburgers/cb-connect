@@ -2,7 +2,6 @@ import { Stack } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import { AppProviders } from "../providers/AppProviders";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { AppPrivacyShield } from "../security/appPrivacy";
 import { StatusBar } from "expo-status-bar";
 import { ThemePreferenceProvider } from "../theme/ThemePreferenceProvider";
 import { BloomFonts } from "../theme/BloomFonts";
@@ -11,14 +10,12 @@ export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
       <ErrorBoundary>
-        <AppPrivacyShield>
-          <AppProviders>
-            <BloomFonts>
-              <StatusBar style="auto" />
-              <AuthenticatedStack />
-            </BloomFonts>
-          </AppProviders>
-        </AppPrivacyShield>
+        <AppProviders>
+          <BloomFonts>
+            <StatusBar style="auto" />
+            <AuthenticatedStack />
+          </BloomFonts>
+        </AppProviders>
       </ErrorBoundary>
     </ThemePreferenceProvider>
   );
