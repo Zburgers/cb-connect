@@ -52,8 +52,6 @@ const config: ExpoConfig = {
     // Required for the app to launch on iOS 27 (UIScene lifecycle).
     ["expo-build-properties", { ios: { enableSceneSupport: true } }],
     "./plugins/withOwnerAndroidSigning.cjs",
-    // Android liquid glass (Compose). Pins Kotlin compose plugin 2.1.20, matching React Native 0.86.
-    "expo-liquid-glass-native",
   ],
   ios: { bundleIdentifier: identifier, buildNumber: release?.iosBuildNumber ?? "1" },
   android: {

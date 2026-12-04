@@ -5,6 +5,7 @@ import { dateDaysAgo, isValidTimeZone, localDate, loggingErrorMessage, periodSuc
 const source = readFileSync(new URL("./LoggingScreen.tsx", import.meta.url), "utf8");
 const exportSource = readFileSync(new URL("./historyExport.ts", import.meta.url), "utf8");
 const dateFieldSource = readFileSync(new URL("./DateField.tsx", import.meta.url), "utf8");
+const rangeCalendarSource = readFileSync(new URL("../cycle/RangeCalendar.tsx", import.meta.url), "utf8");
 
 describe("mobile logging safety", () => {
   it("renders backend duplicate, overlap, future and stale-authority failures as safe guidance", () => {
@@ -31,7 +32,14 @@ describe("mobile logging safety", () => {
     expect(source).toContain("if (!online) throw new Error(\"offline\")");
     expect(source).toContain("Nothing can be saved until your connection returns.");
     expect(source).toContain("accessibilityRole=\"button\"");
-    expect(source).toContain('<DateField label={openPeriod ? "Period end date" : "Period start date"}');
+    // Period start/end are picked on a range calendar whose days are labelled buttons.
+    expect(source).toContain("<RangeCalendar");
+    expect(rangeCalendarSource).toContain('accessibilityRole="button"');
+    expect(rangeCalendarSource).toContain('accessibilityLabel="Previous month"');
+    expect(rangeCalendarSource).toContain('", already logged"');
+    // Corrections and pain dates still use the labelled DateField.
+    expect(source).toContain('<DateField label="Corrected period start date"');
+    expect(source).toContain('<DateField label="Pain log date"');
     expect(dateFieldSource).toContain("accessibilityRole=\"button\"");
     expect(dateFieldSource).toContain("accessibilityLabel={`${label}: ${value || placeholder}`}");
     expect(source).toContain("accessibilityRole=\"alert\"");

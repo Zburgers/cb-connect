@@ -29,7 +29,7 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX
   const action = isSignIn ? "sign-in" : "sign-up";
   const primaryLabel = isSignedIn
     ? isSignIn ? "Switch Account" : "Create New Account"
-    : isSignIn ? "Sign In" : "Sign Up";
+    : isSignIn ? "Sign in" : "Sign up";
 
   if (!isLoaded) {
     return (

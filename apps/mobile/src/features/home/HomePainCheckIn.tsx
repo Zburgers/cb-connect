@@ -9,6 +9,7 @@ import { bloomFonts } from "../../theme/typography";
 import { Card, Chip, PillButton } from "../../ui/bloom";
 import { isValidTimeZone, localDate } from "../logging/logging";
 import { loggingApi } from "../logging/loggingApi";
+import { showToast } from "../../components/Toast";
 import type { PainTag } from "../cycle/CycleDashboardModel";
 
 const TAGS = [
@@ -213,6 +214,7 @@ function PainCheckInForm({
     try {
       await savePain(submission.args);
       setSaved(true);
+      showToast("Check-in saved");
       onSaved?.();
     } catch {
       setError("Could not save this check-in. Check your connection and try again.");

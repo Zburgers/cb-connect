@@ -1,8 +1,9 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { Link } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from "react-native";
+import { useMaterialPreferences } from "../../theme/useMaterialPreferences";
 import { BloomText as Text } from "../../components/BloomText";
 import { api } from "../../convex/api";
 import { AccessContext } from "../../navigation/accessContext";
@@ -31,6 +32,23 @@ export function TodayHeader({ palette }: { palette: MobilePalette }): React.JSX.
   const partnerName = linked ? partnerDisplayName(couple?.partner) : null;
   const unread = useInboxUnread();
   return <TodayHeaderView palette={palette} myName={me?.preferredName || me?.name || null} myImage={me?.imageUrl ?? null} partnerImage={couple?.partner?.imageUrl ?? null} partnerName={partnerName} linked={linked} together={together} unread={unread} lastHere={lastHere} />;
+}
+
+/** The together halo: breathes slowly (scale 1 to 1.09 over 4.8s), still when Reduce Motion is on. */
+function BreathingHalo({ color }: { color: string }) {
+  const { reduceMotion } = useMaterialPreferences();
+  const breath = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion) return;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(breath, { toValue: 1, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(breath, { toValue: 0, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [breath, reduceMotion]);
+  const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.09] });
+  return <Animated.View pointerEvents="none" style={[styles.halo, { backgroundColor: color, transform: [{ scale }] }]} />;
 }
 
 /** The prototype's two avatar gradients: you (coral) and your partner (indigo). */
@@ -66,7 +84,7 @@ export function TodayHeaderView({ palette, myName, partnerName, linked, together
     <Link href={linked ? "/(app)/chat" : "/(app)/partner"} asChild>
       <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.presence}>
         <View style={styles.pair}>
-          {together ? <View pointerEvents="none" style={[styles.halo, { backgroundColor: palette.accentSoft }]} /> : null}
+          {together ? <BreathingHalo color={palette.accentSoft} /> : null}
           <Avatar name={myName} who="me" ring={palette.background} imageUrl={myImage} />
           {linked ? <View style={together ? styles.secondTogether : styles.second}><Avatar name={partnerName} who="partner" ring={palette.background} imageUrl={partnerImage} /></View> : null}
         </View>

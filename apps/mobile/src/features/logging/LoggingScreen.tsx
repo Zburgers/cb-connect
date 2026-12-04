@@ -10,7 +10,9 @@ import { AccessContext } from "../../navigation/accessContext";
 import { mobileColors, type MobilePalette } from "../../theme/tokens";
 import { CycleOverview } from "../cycle/CycleOverview";
 import { calendarEstimatesAllowed, ringFromDashboard } from "../cycle/todayModel";
-import { addDays, daysBetween, formatRange, formatShortDate } from "../cycle/cycleVisualModel";
+import { addDays, daysBetween, findOverlap, formatRange, formatShortDate } from "../cycle/cycleVisualModel";
+import { RangeCalendar } from "../cycle/RangeCalendar";
+import { showToast } from "../../components/Toast";
 import { BloomScreen } from "../../components/BloomScreen";
 import { BloomSheet } from "../../components/BloomSheet";
 import { bloomFonts } from "../../theme/typography";
@@ -140,7 +142,7 @@ export function LoggingScreen() {
 
   const run = async (work: () => Promise<unknown>, success: string) => {
     setError(""); setSaved(""); setBusy(true);
-    try { await work(); setSaved(success); setSheet(null); }
+    try { await work(); setSaved(success); setSheet(null); showToast(success); }
     catch (failure) { setError(loggingErrorMessage(failure)); }
     finally { setBusy(false); }
   };
@@ -254,6 +256,18 @@ export function LoggingScreen() {
     setDeleteConfirming(null);
     setSheet("edit");
   };
+  const overlap = !openPeriod && today && periodHistory && selectedStartDate
+    ? findOverlap(selectedStartDate, endDate || selectedStartDate, today, periodHistory)
+    : null;
+  const periodSaveLabel = !selectedStartDate
+    ? "Pick a day"
+    : overlap
+      ? `Overlaps your ${overlap.endDate ? formatRange(overlap.startDate, overlap.endDate) : formatShortDate(overlap.startDate)} period`
+      : openPeriod
+        ? `It ended · ${formatShortDate(selectedStartDate)}`
+        : endDate
+          ? `Add period · ${formatRange(selectedStartDate, endDate)}`
+          : `Log period start · ${formatShortDate(selectedStartDate)}`;
   const closeSheet = () => { setSheet(null); setEditing(null); setDeleteConfirming(null); };
   const partnerView = role === "partner";
 
@@ -269,7 +283,7 @@ export function LoggingScreen() {
     <View style={styles.actions}>
       <PillButton palette={palette} kind={openPeriod ? "solid" : "ghost"} label={openPeriod ? "End current period" : partnerView ? "Log a period for them" : "Add a period"}
         accessibilityLabel={openPeriod ? "Confirm period end" : "Add a period"} disabled={!periodWritesReady}
-        onPress={() => { setError(""); setSaved(""); setStartDate(null); setEndDate(""); setSheet("period"); }} />
+        onPress={() => { setError(""); setSaved(""); setStartDate(""); setEndDate(""); setSheet("period"); }} />
     </View>
     {saved ? <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: palette.online }]}>{saved}</Text> : null}
     {error && !sheet ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
@@ -308,23 +322,24 @@ export function LoggingScreen() {
     </Card>
 
     <BloomSheet visible={sheet === "period"} onClose={closeSheet} palette={palette} title={openPeriod ? "When did it end?" : partnerView ? "Log their period" : "When did it start?"}>
-      <Text style={[styles.sub, { color: palette.muted }]}>{openPeriod ? `Started ${formatShortDate(openPeriod.startDate)}. Pick the last day.` : partnerView ? "Pick the first day in their calendar." : "Pick the first day. If it is already over, add the last day too."}</Text>
+      <Text style={[styles.sub, { color: palette.muted }]}>{openPeriod ? `Started ${formatShortDate(openPeriod.startDate)}. Tap the last day.` : partnerView ? "Tap the first day in their calendar, then the last day if it has ended." : "Tap the first day. If it’s already over, tap the last day too."}</Text>
       {role === "primary" && today && timeZone ? <View style={styles.quick}>
         <Chip palette={palette} label="Today" selected={selectedStartDate === today} disabled={disabledPeriod} onPress={() => setStartDate(today)} />
         <Chip palette={palette} label="Yesterday" selected={selectedStartDate === dateDaysAgo(1, now, timeZone)} disabled={disabledPeriod} onPress={() => setStartDate(dateDaysAgo(1, now, timeZone))} />
       </View> : null}
-      <FieldLabel palette={palette}>{openPeriod ? "End date" : "Start date"}</FieldLabel>
-      <DateField label={openPeriod ? "Period end date" : "Period start date"} value={selectedStartDate} onChange={setStartDate} palette={palette} disabled={disabledPeriod} maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={openPeriod?.startDate} />
-      {!openPeriod ? <>
-        <FieldLabel palette={palette}>End date (optional)</FieldLabel>
-        <DateField label="Optional period end date" value={endDate} onChange={setEndDate} palette={palette} disabled={disabledPeriod} placeholder="Leave blank if it hasn’t ended" maximumDate={role === "primary" ? today ?? undefined : undefined} minimumDate={selectedStartDate || undefined} clearable />
-      </> : null}
+      {today && periodHistory ? <Card palette={palette} style={styles.calendarCard}>
+        <RangeCalendar palette={palette} today={today} periods={openPeriod ? periodHistory.filter((item) => item._id !== openPeriod._id) : periodHistory}
+          start={selectedStartDate || null} end={endDate || null} singleDay={Boolean(openPeriod)}
+          maxDate={role === "primary" ? today : null} minDate={openPeriod?.startDate ?? null}
+          onChange={({ start, end }) => { setStartDate(start ?? ""); setEndDate(end ?? ""); }} />
+      </Card> : null}
       {factsEnabled ? <View style={styles.quick}>
         <Chip palette={palette} label="Exact date" selected={certainty === "exact"} disabled={disabledPeriod} onPress={() => setCertainty("exact")} />
         <Chip palette={palette} label="Approximate" accessibilityLabel="Approximate date" selected={certainty === "approximate"} disabled={disabledPeriod} onPress={() => setCertainty("approximate")} />
       </View> : null}
       {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
-      <PillButton palette={palette} label={busy ? "Saving…" : openPeriod ? "Confirm end" : "Save period"} disabled={disabledPeriod || !selectedStartDate.trim()} onPress={() => void savePeriod()} style={styles.go} grow={false} />
+      <PillButton palette={palette} label={busy ? "Saving…" : periodSaveLabel} accessibilityLabel={openPeriod ? "Confirm end" : "Save period"}
+        disabled={disabledPeriod || !selectedStartDate.trim() || Boolean(overlap)} onPress={() => void savePeriod()} style={styles.go} grow={false} />
     </BloomSheet>
 
     <BloomSheet visible={sheet === "edit" && Boolean(editingPeriod)} onClose={closeSheet} palette={palette} title="Change these dates">
@@ -391,6 +406,7 @@ const styles = StyleSheet.create({
   sub: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: -4 },
   quick: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   fieldLabel: { marginTop: 4 },
+  calendarCard: { paddingHorizontal: 8, paddingVertical: 10 },
   go: { marginTop: 6, minHeight: 50, borderRadius: 25 },
   confirm: { flexDirection: "row", gap: 10, alignItems: "center", padding: 12, borderRadius: 16, borderWidth: 1 },
   confirmLabel: { fontFamily: bloomFonts.medium, fontSize: 14.5, lineHeight: 19 },

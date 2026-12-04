@@ -6,6 +6,7 @@ import { api } from "../../convex/api";
 import type { MobilePalette } from "../../theme/tokens";
 import { bloomFonts } from "../../theme/typography";
 import { Card, CardTitle } from "../../ui/bloom";
+import { showToast } from "../../components/Toast";
 import { isValidTimeZone, localDate } from "../logging/logging";
 import type { PainTag } from "../cycle/CycleDashboardModel";
 
@@ -59,6 +60,7 @@ export function FeelCard({ palette, accent }: { palette: MobilePalette; accent?:
         ...(date === record?.date && record.note ? { note: record.note } : {}),
       });
       setState("saved");
+      showToast(`Check-in saved · ${feeling.label}`);
     } catch {
       setPicked(previous);
       setState("error");

@@ -13,6 +13,7 @@ import { BloomTabLayout } from "../../components/BloomTabBar";
 import { PresenceHeartbeat } from "../../features/home/PresenceHeartbeat";
 import { PushRuntime, useInstallationId } from "../../notifications/pushRuntime";
 import { BloomSheet } from "../../components/BloomSheet";
+import { ToastHost } from "../../components/Toast";
 import { CheckInIcon, UsIcon } from "../../components/dockIcons";
 import { phaseFromDashboard } from "../../components/moodModel";
 import { HomePainCheckIn } from "../../features/home/HomePainCheckIn";
@@ -103,6 +104,7 @@ function GuardedRoutes() {
         </Tabs.Protected>
       </Tabs>
       </View>
+      <ToastHost />
       {actionKind ? <BloomSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} palette={palette} title={actionKind === "check_in" ? "How does today feel?" : "Send some care"}>
         {actionKind === "check_in" ? <HomePainCheckIn dark={dark} variant="sheet" onSaved={() => setTimeout(() => setSheetOpen(false), 700)} /> : <HomeNudges dark={dark} />}
       </BloomSheet> : null}

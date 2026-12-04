@@ -17,7 +17,12 @@ describe("mobile foundation route boundary", () => {
   it("places Clerk and Convex auth before backend role and relationship checks", () => {
     expect(layout).toContain("<AuthGate>");
     expect(layout).toContain("api.queries.mobileAccess.getGuardState");
-    expect(layout).not.toMatch(/getMe|getCoupleStatus|getCapabilities/);
+    // Routing decisions come only from the guard state; role/relationship queries are not used here.
+    expect(layout).not.toMatch(/getCoupleStatus|getCapabilities/);
+    // getMe is read only for time-zone sync, and only once the guard has admitted protected content.
+    expect(layout.match(/api\.queries\.users\.getMe/g)).toHaveLength(1);
+    expect(layout).toContain('useQuery(api.queries.users.getMe, access.canRenderProtectedContent ? {} : "skip")');
+    expect(layout.indexOf("api.queries.mobileAccess.getGuardState")).toBeLessThan(layout.indexOf("api.queries.users.getMe"));
     expect(layout).toContain("<Tabs.Protected guard={access.canRenderProtectedContent}>");
     expect(layout).toContain("<Tabs.Protected guard={canRenderPartnerRoute(access)}>");
     expect(layout).toContain("<Tabs.Protected guard={canRenderChatRoute(access)}>");

@@ -11,6 +11,7 @@ import { loggingErrorMessage } from "../logging/logging";
 import type { MobilePalette } from "../../theme/tokens";
 import { bloomFonts } from "../../theme/typography";
 import { Card, Eyebrow, PillButton } from "../../ui/bloom";
+import { showToast } from "../../components/Toast";
 import { addDays, formatRange, formatShortDate, getPeriodCardState, type HistoryPeriod, type PeriodCardState } from "./cycleVisualModel";
 
 /**
@@ -39,7 +40,7 @@ export function PeriodCard({ today, daysUntilNextPeriod, predictedNextPeriodStar
   const run = async (work: () => Promise<unknown>, message: string) => {
     if (!online || busy) return;
     setBusy(true); setError(null); setDone(null);
-    try { await work(); setDone(message); } catch (failure) { setError(loggingErrorMessage(failure)); } finally { setBusy(false); }
+    try { await work(); setDone(message); showToast(message); } catch (failure) { setError(loggingErrorMessage(failure)); } finally { setBusy(false); }
   };
   const start = (date: string) => run(() => logStart({ startDate: date, ...(factsEnabled ? { startCertainty: "exact" as const } : {}) }), `Period start logged · ${formatShortDate(date)}`);
   const end = (current: Extract<PeriodCardState, { kind: "ongoing" }>) => run(() => {

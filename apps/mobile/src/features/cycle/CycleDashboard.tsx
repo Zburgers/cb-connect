@@ -17,13 +17,15 @@ import { mobileColors, moodPalettes, type MobilePalette } from "../../theme/toke
 import { bloomFonts } from "../../theme/typography";
 import { Card, CardBody, CardTitle, Eyebrow, NotePill, Title } from "../../ui/bloom";
 import { FeelCard } from "../home/FeelCard";
+import { UpdatesPrompt } from "../notifications/UpdatesPrompt";
 import { getHomeSupportPresentation } from "../home/HomeModel";
 import { NudgeReceivedCard } from "../home/HomeNudges";
 import { partnerDisplayName, TodayHeader } from "../home/TodayHeader";
 import { CycleRing } from "./CycleRing";
 import { PeriodCard } from "./PeriodCard";
-import { isDateOnly } from "./cycleVisualModel";
-import { PHASE_TIPS, periodTimingFromDashboard, predictionNote, ringFromDashboard, todayEyebrow, todayTitleParts, type TodayRing } from "./todayModel";
+import { getCycleStats, isDateOnly, type HistoryPeriod } from "./cycleVisualModel";
+import { loggingApi } from "../logging/loggingApi";
+import { PHASE_TIPS, periodTimingFromDashboard, predictionNote, ringFromDashboard, ringPeriodLength, todayEyebrow, todayTitleParts, type TodayRing } from "./todayModel";
 import {
   getCycleDashboardPresentation,
   nextCalendarDate,
@@ -113,11 +115,14 @@ export function CycleDashboardView({ model, data, palette }: {
   const access = useContext(AccessContext);
   const linked = access === "primary" || access === "partner";
   const partner = model.role === "partner";
-  const couple = useQuery(api.queries.couples.getCoupleStatus, linked && partner ? {} : "skip");
+  const couple = useQuery(api.queries.couples.getCoupleStatus, linked ? {} : "skip");
   const ring = ringFromDashboard(data);
   const partnerName = partner ? partnerDisplayName(couple?.partner) ?? "Your partner" : null;
   const title = todayTitleParts(ring, model.role, partnerName);
   const note = predictionNote(data);
+  const periods = useQuery(loggingApi.history.getPeriodHistory, linked || !partner ? {} : "skip") as readonly HistoryPeriod[] | undefined;
+  const settings = useQuery(api.queries.history.getCycleSettings, partner ? "skip" : {});
+  const periodLength = ringPeriodLength({ ring, today: data.calendarDate, periods, averageLength: periods ? getCycleStats(periods).periodLength : null, settingsLength: settings?.periodLength });
   const support = getHomeSupportPresentation(data);
   return <BloomScreen palette={palette}>
     <TodayHeader palette={palette} />
@@ -126,8 +131,9 @@ export function CycleDashboardView({ model, data, palette }: {
       <Title palette={palette} text={title.text} italic={title.italic} after={title.after} italicColor={ring ? palette.phaseInk[ring.phase] : undefined} />
     </View>
     {!partner && isDateOnly(data.calendarDate) ? <PeriodCard palette={palette} today={data.calendarDate} {...periodTimingFromDashboard(data)} /> : null}
+    {linked ? <UpdatesPrompt palette={palette} role={model.role} partnerName={partner ? partnerName ?? "your partner" : coupleName(couple) ?? "your partner"} /> : null}
     {ring ? <View style={styles.ringBlock}>
-      <CycleRing day={ring.day} length={ring.length} phase={ring.phase} palette={palette} size={220} />
+      <CycleRing day={ring.day} length={ring.length} phase={ring.phase} periodLength={periodLength} palette={palette} size={220} />
       {note ? <NotePill palette={palette} color={palette.phase.menstruation}>{note}</NotePill> : null}
       {ring.phase === "ovulation" ? <Text style={[styles.fine, { color: palette.faint }]}>A calendar estimate. It does not confirm ovulation.</Text> : null}
     </View> : <StatusCard palette={palette} card={model.state ?? model.prediction} message={model.message} />}
@@ -154,6 +160,10 @@ function SupportCard({ palette, tip }: { palette: MobilePalette; tip: NonNullabl
 }
 
 const TIP_ICONS = { menstruation: "water-outline", follicular: "leaf-outline", ovulation: "sunny-outline", luteal: "moon-outline" } as const;
+
+function coupleName(couple: { partner?: { nickname?: string | null; displayName?: string | null; name?: string } | null } | null | undefined): string | null {
+  return couple?.partner ? partnerDisplayName(couple.partner) : null;
+}
 
 function TipCard({ palette, ring, partner }: { palette: MobilePalette; ring: TodayRing; partner: boolean }) {
   const [title, body] = PHASE_TIPS[ring.phase][partner ? "partner" : "primary"];

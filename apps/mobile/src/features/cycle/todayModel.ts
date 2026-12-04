@@ -169,3 +169,24 @@ export const PHASE_TIPS: Record<PhaseKey, { primary: readonly [string, string]; 
     help: ["Keep plans predictable", "Stock their favourite snacks", "Offer a quiet night in"],
   },
 };
+
+/**
+ * Period length for the ring: the current cycle's logged period when it is
+ * known (ended, or ongoing and longer than usual), else the average of logged
+ * periods, else settings, else 5. Keeps the ring's arcs true to the timeline.
+ */
+export function ringPeriodLength(args: {
+  ring: TodayRing | null;
+  today: string | undefined;
+  periods: readonly { startDate: string; endDate?: string }[] | undefined;
+  averageLength: number | null;
+  settingsLength: number | null | undefined;
+}): number {
+  const fallback = Math.min(10, Math.max(2, args.averageLength ?? args.settingsLength ?? 5));
+  if (!args.ring || !isDateOnly(args.today) || !args.periods?.length) return fallback;
+  const cycleStart = new Date(Date.parse(`${args.today}T00:00:00Z`) - (args.ring.day - 1) * 86400000).toISOString().slice(0, 10);
+  const current = args.periods.find((period) => period.startDate === cycleStart);
+  if (!current) return fallback;
+  if (isDateOnly(current.endDate)) return Math.min(14, Math.max(1, daysBetween(current.endDate, current.startDate) + 1));
+  return Math.min(14, Math.max(fallback, args.ring.phase === "menstruation" ? args.ring.day : fallback));
+}

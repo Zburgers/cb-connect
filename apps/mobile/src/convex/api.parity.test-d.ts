@@ -24,6 +24,7 @@ const mobilePublicRefs = {
   "queries.notifications.getMyInbox": mobile.queries.notifications.getMyInbox,
   "queries.notifications.getMyPreferences": mobile.queries.notifications.getMyPreferences,
   "queries.messages.listPageForMobile": mobile.queries.messages.listPageForMobile,
+  "queries.messages.unreadSummary": mobile.queries.messages.unreadSummary,
   "queries.pushDevices.getMyPushState": mobile.queries.pushDevices.getMyPushState,
   "queries.nudges.latestReceived": mobile.queries.nudges.latestReceived,
   "queries.presence.getPartnerPresence": mobile.queries.presence.getPartnerPresence,

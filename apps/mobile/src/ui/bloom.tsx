@@ -161,34 +161,6 @@ const nativeGlass = Platform.OS === "ios" && isLiquidGlassAvailable() && isGlass
  * light tint, a step more see-through than "regular" but still legible.
  * Sheets get a denser tint so their text stays easy to read.
  */
-/** Android 12+: Kyant0's AndroidLiquidGlass (refraction + blur) via expo-liquid-glass-native. */
-export const androidLiquidGlass = Platform.OS === "android" && Number(Platform.Version) >= 31;
-
-// Loaded lazily and only on Android: the module looks up its native view on import.
-type AndroidGlassView = typeof import("expo-liquid-glass-native").ExpoLiquidGlassNativeView;
-const AndroidGlassNative: AndroidGlassView | null = androidLiquidGlass
-  ? (require("expo-liquid-glass-native") as typeof import("expo-liquid-glass-native")).ExpoLiquidGlassNativeView
-  : null;
-
-/**
- * Android liquid glass as a background layer only. Controls render above it
- * in the normal React tree (the library's own overlay window would lose
- * navigation and app context).
- */
-export function AndroidGlass({ dark, radius, style, strong = false }: { dark: boolean; radius: number; style?: StyleProp<ViewStyle>; strong?: boolean }) {
-  if (!AndroidGlassNative) return null;
-  return <AndroidGlassNative
-    tint={dark ? "#2A2C40" : "#FFFFFF"}
-    surfaceColor={dark ? (strong ? "#8C1E1F2F" : "#4D1E1F2F") : (strong ? "#8CFFFDFB" : "#40FFFDFB")}
-    blurRadius={strong ? 10 : 6}
-    lensX={Math.min(40, radius)}
-    lensY={Math.min(40, radius)}
-    cornerRadius={radius}
-    useRealtimeCapture
-    pointerEvents="none"
-    style={[{ borderRadius: radius, overflow: "hidden" }, style]} />;
-}
-
 export function glassTint(dark: boolean, strong = false): string {
   if (strong) return dark ? "rgba(22, 23, 36, 0.52)" : "rgba(255, 253, 251, 0.5)";
   return dark ? "rgba(22, 23, 36, 0.30)" : "rgba(255, 253, 251, 0.30)";
@@ -209,13 +181,6 @@ export function GlassPanel({ dark, palette, radius, style, children, reduceTrans
   if (nativeGlass && !reduceTransparency) {
     return <GlassView glassEffectStyle="clear" tintColor={glassTint(dark, strong)} isInteractive={interactive} colorScheme={dark ? "dark" : "light"} style={[{ borderRadius: radius }, style]}>{children}</GlassView>;
   }
-  if (androidLiquidGlass && !reduceTransparency) {
-    return <View style={[{ borderRadius: radius }, style]}>
-      <AndroidGlass dark={dark} radius={radius} strong={strong} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: dark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.7)" }]} />
-      {children}
-    </View>;
-  }
   return <View style={[{ borderRadius: radius, overflow: "hidden" }, style]}>
     <GlassBackdrop dark={dark} palette={palette} radius={radius} reduceTransparency={reduceTransparency} blurTarget={blurTarget} strong={strong} />
     {children}
@@ -229,8 +194,9 @@ export function GlassPanel({ dark, palette, radius, style, children, reduceTrans
  */
 export function GlassBackdrop({ dark, palette, radius, reduceTransparency = false, blurTarget, strong = false }: { dark: boolean; palette: MobilePalette; radius: number; reduceTransparency?: boolean; blurTarget?: React.RefObject<View | null>; strong?: boolean }) {
   const canBlur = !reduceTransparency && (Platform.OS === "ios" || (Platform.OS === "android" && Number(Platform.Version) >= 31 && Boolean(blurTarget)));
+  // No blur available (older Android) or Reduce Transparency: a solid, readable surface.
   const fill = reduceTransparency || !canBlur
-    ? (dark ? (strong ? "rgba(34, 35, 52, 0.96)" : "rgba(40, 42, 62, 0.86)") : (strong ? "rgba(255, 253, 251, 0.96)" : "rgba(255, 253, 251, 0.82)"))
+    ? palette.surface
     : (dark ? (strong ? "rgba(30, 31, 47, 0.46)" : "rgba(40, 42, 62, 0.2)") : (strong ? "rgba(255, 253, 251, 0.5)" : "rgba(255, 255, 255, 0.16)"));
   return <>
     {canBlur ? <BlurView intensity={dark ? 40 : 36} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}

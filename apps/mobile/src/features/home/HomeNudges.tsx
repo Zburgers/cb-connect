@@ -8,6 +8,7 @@ import { BloomText as Text } from "../../components/BloomText";
 import { bloomFonts } from "../../theme/typography";
 import { Card, CardBody, CardTitle, Chip, PillButton } from "../../ui/bloom";
 import { canSendNudge, NUDGE_OPTIONS } from "./HomeModel";
+import { showToast } from "../../components/Toast";
 
 /** Short labels for the care grid, keyed by the server's allowed nudge emoji. */
 export const NUDGE_LABELS: Record<(typeof NUDGE_OPTIONS)[number]["emoji"], string> = {
@@ -64,6 +65,7 @@ export function NudgeReceivedCard({ palette }: { palette: MobilePalette }): Reac
     try {
       if (emoji) await send({ emoji });
       await markSeen({ nudgeId: latest._id });
+      if (emoji) showToast(`Sent · ${NUDGE_LABELS[emoji as keyof typeof NUDGE_LABELS] ?? "care"}`);
     } catch {
       setError("That didn’t go through. Try again.");
     } finally { setBusy(false); }
@@ -101,7 +103,7 @@ export function HomeNudges({ dark, onSent }: { dark: boolean; onSent?: () => voi
   const submit = async () => {
     if (!canSend || state === "sending") return;
     setState("sending");
-    try { await send({ emoji: picked }); setState("sent"); onSent?.(); } catch { setState("error"); }
+    try { await send({ emoji: picked }); setState("sent"); showToast(`Sent · ${NUDGE_LABELS[picked as keyof typeof NUDGE_LABELS] ?? "care"}`); onSent?.(); } catch { setState("error"); }
   };
 
   return <View>

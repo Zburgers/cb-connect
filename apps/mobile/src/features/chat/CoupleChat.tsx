@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePaginatedQuery, useMutation, useConvexConnectionState } from "convex/react";
-import { Alert, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { api } from "../../convex/api";
 import { mobileColors, type PhaseKey } from "../../theme/tokens";
-import { ReactionBadges, ReactionPicker, REACTIONS, type ReactionAnchor } from "./ReactionPicker";
+import { ReactionBadges, ReactionPicker, type ReactionAnchor } from "./ReactionPicker";
 import { bloomFonts } from "../../theme/typography";
 import { BloomText as Text } from "../../components/BloomText";
 import { DOCK_CLEARANCE } from "../../components/bloomDockModel";
@@ -14,6 +14,7 @@ import { Chip, GlassPanel } from "../../ui/bloom";
 import { DEV_ACTION } from "../../dev/devNav";
 import { NUDGE_OPTIONS } from "../home/HomeModel";
 import { NUDGE_LABELS } from "../home/HomeNudges";
+import { showToast } from "../../components/Toast";
 import { latestUnreadPartnerMessage, orderMessagesForDisplay } from "../partner/partnerAccess";
 
 export function CoupleChat({ dark = false, relationshipGeneration, phase = null, partnerName = "your partner" }: { dark?: boolean; relationshipGeneration: string; phase?: PhaseKey | null; partnerName?: string }): React.JSX.Element {
@@ -34,14 +35,19 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null,
   const { reduceTransparency } = useMaterialPreferences();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const keyboardVisible = keyboardHeight > 0;
+  // The composer rides the keyboard on the native thread with iOS's keyboard curve.
+  const lift = useRef(new Animated.Value(0)).current;
   const [nudging, setNudging] = useState<string | null>(null);
   const [nudged, setNudged] = useState<string | null>(null);
   useEffect(() => {
     // iOS: follow the keyboard's height and timing. Android resizes the window itself.
-    const animate = (duration?: number) => LayoutAnimation.configureNext(LayoutAnimation.create(duration && duration > 0 ? duration : 250, LayoutAnimation.Types.keyboard, LayoutAnimation.Properties.opacity));
+    const move = (to: number, duration?: number) => Animated.timing(lift, {
+      toValue: to, duration: duration && duration > 0 ? duration : 250,
+      easing: Easing.bezier(0.17, 0.59, 0.4, 0.77), useNativeDriver: true,
+    }).start();
     const subs = Platform.OS === "ios" ? [
-      Keyboard.addListener("keyboardWillShow", (event) => { animate(event.duration); setKeyboardHeight(event.endCoordinates.height); }),
-      Keyboard.addListener("keyboardWillHide", (event) => { animate(event.duration); setKeyboardHeight(0); }),
+      Keyboard.addListener("keyboardWillShow", (event) => { move(-(event.endCoordinates.height + 8 - (DOCK_CLEARANCE - 22)), event.duration); setKeyboardHeight(event.endCoordinates.height); }),
+      Keyboard.addListener("keyboardWillHide", (event) => { move(0, event.duration); setKeyboardHeight(0); }),
     ] : [
       Keyboard.addListener("keyboardDidShow", () => setKeyboardHeight(1)),
       Keyboard.addListener("keyboardDidHide", () => setKeyboardHeight(0)),
@@ -54,8 +60,6 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null,
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [isAtBottom, setIsAtBottom] = useState(false);
   const connectedRef = useRef(connected);
   connectedRef.current = connected;
@@ -113,18 +117,12 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null,
   async function sendNudge(emoji: string) {
     if (!connected || nudging) return;
     setNudging(emoji); setError(null);
-    try { await sendNudgeMutation({ emoji }); setNudged(emoji); setTimeout(() => setNudged((current) => current === emoji ? null : current), 1800); }
+    try { await sendNudgeMutation({ emoji }); setNudged(emoji); showToast(`Sent · ${NUDGE_LABELS[emoji as keyof typeof NUDGE_LABELS] ?? "nudge"}`); setTimeout(() => setNudged((current) => current === emoji ? null : current), 1800); }
     catch { setError("Nudge not sent. Try again."); }
     finally { setNudging(null); }
   }
 
-  function insertEmoji(emoji: string) {
-    const { start, end } = selection;
-    const next = draft.slice(0, start) + emoji + draft.slice(end);
-    if (next.length > 500) return;
-    setDraft(next);
-    setSelection({ start: start + emoji.length, end: start + emoji.length });
-  }
+
 
   function confirmClearThread() {
     if (!connected || clearing) return;
@@ -149,7 +147,9 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null,
   }
 
   const lastMine = messages.filter((message) => message.isMine).at(-1)?._id;
-  const composerBottom = keyboardVisible ? (Platform.OS === "ios" ? keyboardHeight + 8 : 8) : DOCK_CLEARANCE - 22;
+  // iOS keeps the composer anchored above the dock and lifts it with `lift`; Android's window resizes.
+  const composerBottom = Platform.OS === "android" && keyboardVisible ? 8 : DOCK_CLEARANCE - 22;
+  const listBottom = keyboardVisible ? (Platform.OS === "ios" ? keyboardHeight + 8 : 8) : DOCK_CLEARANCE - 22;
 
   return (
     <View style={styles.fill}>
@@ -164,7 +164,7 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null,
         ref={scrollRef}
         accessibilityLabel="Couple chat messages"
         style={styles.messages}
-        contentContainerStyle={[styles.messageList, { paddingBottom: composerBottom + 70 }]}
+        contentContainerStyle={[styles.messageList, { paddingBottom: listBottom + 70 }]}
         keyboardDismissMode="interactive"
         onLayout={({ nativeEvent }) => {
           viewportHeight.current = nativeEvent.layout.height;
@@ -226,33 +226,20 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null,
         </Pressable> : null}
       </ScrollView>
 
-      <View style={[styles.composerWrap, { bottom: composerBottom }]}>
+      <Animated.View style={[styles.composerWrap, { bottom: composerBottom, transform: [{ translateY: Platform.OS === "ios" ? lift : 0 }] }]}>
         {error ? <Text accessibilityRole="alert" style={[styles.error, { color: palette.accentInk, backgroundColor: palette.card }]}>{error}</Text> : null}
         {!connected ? <Text style={[styles.error, { color: palette.muted, backgroundColor: palette.card }]}>Reconnect before sending. Messages are not queued offline.</Text> : null}
-        {showEmojiPicker ? (
-          <View accessibilityLabel="Emoji input" style={[styles.emojiPicker, { backgroundColor: palette.sheet, borderColor: palette.rule }]}>
-            {REACTIONS.map((emoji) => (
-              <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`Insert ${emoji}`} onPress={() => insertEmoji(emoji)} style={styles.reactionButton}>
-                <Text style={styles.emojiGlyph}>{emoji}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
+
         <GlassPanel dark={dark} palette={palette} radius={26} reduceTransparency={reduceTransparency} style={styles.composer}>
-          <Pressable accessibilityRole="button" accessibilityLabel={showEmojiPicker ? "Hide emoji picker" : "Add emoji"} accessibilityState={{ expanded: showEmojiPicker }}
-            onPress={() => setShowEmojiPicker((visible) => !visible)} style={styles.emojiToggle}>
-            <Ionicons name={showEmojiPicker ? "close" : "happy-outline"} size={22} color={palette.muted} />
-          </Pressable>
+
           <TextInput
             autoFocus={__DEV__ && DEV_ACTION === "focus-composer"}
             accessibilityLabel="Write a private message"
             maxLength={500}
             multiline
             onChangeText={setDraft}
-            onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
             placeholder={`Message ${partnerName}`}
             placeholderTextColor={palette.faint}
-            selection={selection}
             style={[styles.input, { color: palette.foreground }]}
             value={draft}
           />
@@ -268,7 +255,7 @@ export function CoupleChat({ dark = false, relationshipGeneration, phase = null,
             <Ionicons name={draft.trim() ? "paper-plane" : "paper-plane-outline"} size={22} color={palette.accent} />
           </Pressable>
         </GlassPanel>
-      </View>
+      </Animated.View>
     </View>
     <ReactionPicker anchor={picker?.anchor ?? null} palette={palette} dark={dark} mine={picker?.mine ?? []} onClose={() => setPicker(null)}
       onPick={(emoji) => {
@@ -361,7 +348,7 @@ const styles = StyleSheet.create({
   status: { fontFamily: bloomFonts.regular, fontSize: 11.5, lineHeight: 15, marginTop: 3, marginRight: 6 },
   reactions: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   composerWrap: { position: "absolute", left: 14, right: 14, gap: 8 },
-  composer: { flexDirection: "row", alignItems: "flex-end", minHeight: 52, paddingLeft: 4, paddingRight: 4, paddingVertical: 6 },
+  composer: { flexDirection: "row", alignItems: "flex-end", minHeight: 52, paddingLeft: 12, paddingRight: 4, paddingVertical: 6 },
   input: { flex: 1, minHeight: 40, maxHeight: 140, paddingHorizontal: 6, paddingTop: 10, paddingBottom: 10, fontFamily: bloomFonts.regular, fontSize: 15.5 },
   emojiToggle: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   send: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },

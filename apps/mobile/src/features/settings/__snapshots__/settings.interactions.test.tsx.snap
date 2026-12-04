@@ -6,43 +6,54 @@ exports[`native settings presentation > snapshots a recoverable save failure wit
   "enumSelections": [
     "Gender: Prefer not to say",
   ],
+  "groups": [
+    "CYCLE",
+    "TOGETHER",
+    "NOTIFICATIONS",
+    "APP",
+    "GENDER",
+    "RELATIONSHIP TERM",
+  ],
   "headings": [
-    "Settings",
-    "Appearance",
+    "Naki",
     "Profile",
-    "Time zone",
-    "In-app notifications",
-    "Cycle settings",
-    "Private prediction controls",
-    "Private context",
-    "Sharing",
-    "Account",
   ],
   "profileDraft": "Draft name",
   "profileInputEditable": true,
   "profileSaveDisabled": false,
   "selectedAppearance": "System appearance",
+  "switches": [
+    {
+      "checked": true,
+      "disabled": false,
+      "label": "Pause predictions",
+    },
+    {
+      "checked": false,
+      "disabled": true,
+      "label": "Period window reminder",
+    },
+  ],
 }
 `;
 
 exports[`native settings presentation > snapshots partner dark settings hierarchy and selected options 1`] = `
 {
   "alert": undefined,
-  "enumSelections": [
-    "Gender: Prefer not to say",
+  "enumSelections": [],
+  "groups": [
+    "TOGETHER",
+    "NOTIFICATIONS",
+    "APP",
   ],
   "headings": [
-    "Settings",
-    "Appearance",
-    "Profile",
-    "Time zone",
-    "In-app notifications",
-    "Account",
+    "Naki",
   ],
-  "profileDraft": "",
-  "profileInputEditable": true,
-  "profileSaveDisabled": true,
+  "profileDraft": undefined,
+  "profileInputEditable": undefined,
+  "profileSaveDisabled": undefined,
   "selectedAppearance": "System appearance",
+  "switches": [],
 }
 `;
 
@@ -52,46 +63,65 @@ exports[`native settings presentation > snapshots pending profile save locking 1
   "enumSelections": [
     "Gender: Prefer not to say",
   ],
+  "groups": [
+    "CYCLE",
+    "TOGETHER",
+    "NOTIFICATIONS",
+    "APP",
+    "GENDER",
+    "RELATIONSHIP TERM",
+  ],
   "headings": [
-    "Settings",
-    "Appearance",
+    "Naki",
     "Profile",
-    "Time zone",
-    "In-app notifications",
-    "Cycle settings",
-    "Private prediction controls",
-    "Private context",
-    "Sharing",
-    "Account",
   ],
   "profileDraft": "Draft name",
   "profileInputEditable": false,
   "profileSaveDisabled": true,
   "selectedAppearance": "System appearance",
+  "switches": [
+    {
+      "checked": true,
+      "disabled": true,
+      "label": "Pause predictions",
+    },
+    {
+      "checked": false,
+      "disabled": true,
+      "label": "Period window reminder",
+    },
+  ],
 }
 `;
 
 exports[`native settings presentation > snapshots primary light settings hierarchy and selected options 1`] = `
 {
   "alert": undefined,
-  "enumSelections": [
-    "Gender: Prefer not to say",
+  "enumSelections": [],
+  "groups": [
+    "CYCLE",
+    "TOGETHER",
+    "NOTIFICATIONS",
+    "APP",
   ],
   "headings": [
-    "Settings",
-    "Appearance",
-    "Profile",
-    "Time zone",
-    "In-app notifications",
-    "Cycle settings",
-    "Private prediction controls",
-    "Private context",
-    "Sharing",
-    "Account",
+    "Naki",
   ],
-  "profileDraft": "",
-  "profileInputEditable": true,
-  "profileSaveDisabled": true,
+  "profileDraft": undefined,
+  "profileInputEditable": undefined,
+  "profileSaveDisabled": undefined,
   "selectedAppearance": "System appearance",
+  "switches": [
+    {
+      "checked": true,
+      "disabled": false,
+      "label": "Pause predictions",
+    },
+    {
+      "checked": false,
+      "disabled": true,
+      "label": "Period window reminder",
+    },
+  ],
 }
 `;

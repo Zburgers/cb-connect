@@ -13,7 +13,7 @@ import { BloomText } from "./BloomText";
 import { canUseBloomBlur, DOCK_GAP, DOCK_HEIGHT, DOCK_PADDING, getBloomDockGeometry, getSplitDockGeometry, lensStretch } from "./bloomDockModel";
 import { dockScroll, nextDockMinimized } from "./dockContext";
 import { MoodBackground } from "./MoodBackground";
-import { AndroidGlass, androidLiquidGlass, glassTint, withAlpha } from "../ui/bloom";
+import { GlassBackdrop, glassTint, withAlpha } from "../ui/bloom";
 
 type NavigatorLayoutProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>["layout"]>>[0];
 export type DockAction = { label: string; icon: React.ReactNode; onPress: () => void };
@@ -88,28 +88,13 @@ export function BloomTabLayout({ children, dark, showDock, dockRoutes, phase = n
 /** Apple's own Liquid Glass when the OS has it (iOS 26+). */
 export const nativeGlass = Platform.OS === "ios" && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
-/**
- * Fallback glass for Android and older iOS: a blur with a very faint edge.
- * On iOS 26+ the dock uses native GlassView instead (see GlassShape).
- */
-function GlassSurface({ blur, dark, palette, blurTarget, radius }: { blur: boolean; dark: boolean; palette: MobilePalette; blurTarget: React.RefObject<View | null>; radius: number }) {
-  return <>
-    {blur ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={dark ? 36 : 30} blurReductionFactor={2} tint={dark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
-    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { backgroundColor: blur ? palette.dockTint : palette.surface }]} />
-    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.rimSoft }]} />
-  </>;
-}
-
 /** A glass shape: native interactive Liquid Glass on iOS 26+, the blur fallback elsewhere. */
 function GlassShape({ style, radius, dark, palette, blur, blurTarget, children, interactive = true, ...rest }: React.ComponentProps<typeof View> & { radius: number; dark: boolean; palette: MobilePalette; blur: boolean; blurTarget: React.RefObject<View | null>; interactive?: boolean }) {
   if (nativeGlass) {
     return <GlassView {...rest} glassEffectStyle="clear" tintColor={glassTint(dark)} isInteractive={interactive} colorScheme={dark ? "dark" : "light"} style={[style, { borderRadius: radius }]}>{children}</GlassView>;
   }
-  if (androidLiquidGlass && blur) {
-    return <View {...rest} style={style}><AndroidGlass dark={dark} radius={radius} style={StyleSheet.absoluteFill} />{children}</View>;
-  }
   return <View {...rest} style={[style, { borderRadius: radius, overflow: "hidden" }]}>
-    <GlassSurface blur={blur} dark={dark} palette={palette} blurTarget={blurTarget} radius={radius} />
+    <GlassBackdrop dark={dark} palette={palette} radius={radius} reduceTransparency={!blur} blurTarget={blurTarget} />
     {children}
   </View>;
 }
