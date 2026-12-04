@@ -1,5 +1,7 @@
 "use client";
 
+import PushPrompt from "./PushPrompt";
+
 import { useMutation, usePaginatedQuery, useConvexAuth } from "convex/react";
 import Link from "next/link";
 import { Component, useState } from "react";
@@ -282,9 +284,14 @@ export default function NotificationInbox() {
           Notification inbox
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-foreground/70">
-          Updates addressed to your account appear here.
+          Updates addressed to your account appear here.{" "}
+          <Link href="/dashboard/settings" className="font-semibold text-primary underline-offset-4 hover:underline">
+            Notification settings
+          </Link>
         </p>
       </div>
+
+      <PushPrompt />
 
       <InboxErrorBoundary>
         <InboxContent />
