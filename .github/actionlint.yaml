@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # GitHub Xcode 27 macOS image used for unsigned iPhone builds.
+  labels:
+    - xcode-27

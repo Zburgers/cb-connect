@@ -1,0 +1,372 @@
+name: Mobile release
+
+# Manual only. Run "rehearsal" first (builds, signs and verifies everything,
+# publishes nothing), then the same version with "publish".
+# Runbook: docs/runbooks/mobile-release.md
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 0.1.3-alpha.1 (alpha|beta|rc.N, or plain 0.2.0)"
+        required: true
+        type: string
+      mode:
+        description: "rehearsal = build, sign and verify only; publish = also create the GitHub release"
+        required: true
+        type: choice
+        options: [rehearsal, publish]
+        default: rehearsal
+      platforms:
+        description: "What to build"
+        required: true
+        type: choice
+        options: [android-and-iphone, android-only]
+        default: android-and-iphone
+      notes:
+        description: "What's new (Markdown, optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+env:
+  ANDROID_PACKAGE: tech.builtbynaki.cbconnect
+  IOS_BUNDLE_ID: tech.builtbynaki.cbconnect
+
+jobs:
+  plan:
+    name: Plan and preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      release_name: ${{ steps.plan.outputs.release_name }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      android_version_code: ${{ steps.plan.outputs.android_version_code }}
+      android_version_name: ${{ steps.plan.outputs.android_version_name }}
+      ios_short_version: ${{ steps.plan.outputs.ios_short_version }}
+      ios_build_number: ${{ steps.plan.outputs.ios_build_number }}
+      previous_tag: ${{ steps.plan.outputs.previous_tag }}
+    steps:
+      - name: Only the owner may release, only from main
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main || { echo "::error::Mobile releases run only from main (got $GITHUB_REF)"; exit 1; }
+          test "$GITHUB_ACTOR" = "$OWNER" || { echo "::error::Only $OWNER may run a mobile release"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.16.0
+      - name: Validate the version against every existing release
+        id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/mobile/release-plan.mjs "$VERSION"
+      - name: Require a green CI run for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')"
+          test "$passed" -gt 0 || { echo "::error::CI has not passed for $GITHUB_SHA; wait for it (or fix it) before releasing"; exit 1; }
+      - name: Require the production backend to be ready and compatible
+        run: |
+          ready="$(curl -fsS --max-time 20 -A cb-connect-mobile-release https://cb.builtbynaki.tech/api/ready)"
+          node -e '
+            const r = JSON.parse(process.argv[1]);
+            if (r.status !== "ready" || r.backend?.compatibilityVersion !== "v1" || r.backend?.deployment !== "prod:festive-malamute-715") {
+              console.error("::error::Production backend is not ready/compatible: " + JSON.stringify({ status: r.status, backend: r.backend }));
+              process.exit(1);
+            }
+            console.log("production ready at " + r.frontend?.commitSha);
+          ' "$ready"
+      - name: Summary
+        env:
+          NAME: ${{ steps.plan.outputs.release_name }}
+          CODE: ${{ steps.plan.outputs.android_version_code }}
+          PREV: ${{ steps.plan.outputs.previous_tag }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          {
+            echo "### $NAME ($MODE)"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Android versionCode: $CODE (previous release: ${PREV:-none})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-build:
+    name: Build Android (unsigned)
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_MOBILE_ENVIRONMENT: production
+      CB_MOBILE_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure the live public client
+        run: |
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs');
+          const { production } = require('./src/auth/targets.json');
+          const key = 'pk_live_' + Buffer.from(production.issuer + '$').toString('base64url');
+          appendFileSync(process.env.GITHUB_ENV,
+            'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=' + key + '\n' +
+            'EXPO_PUBLIC_CONVEX_URL=' + production.convexUrl + '\n');
+          NODE
+      - name: Provide the Firebase client config
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.CB_ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          test -n "$GOOGLE_SERVICES_B64" || { echo "::error::Missing repository secret CB_ANDROID_GOOGLE_SERVICES_JSON_B64"; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES_B64" | base64 -d > "$RUNNER_TEMP/google-services.json"
+          node -e '
+            const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            if (!c.client?.some((x) => x.client_info?.android_client_info?.package_name === process.env.ANDROID_PACKAGE)) throw new Error("google-services.json has no client for " + process.env.ANDROID_PACKAGE);
+          ' "$RUNNER_TEMP/google-services.json"
+          echo "CB_ANDROID_GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+      - name: Install and run the mobile test suite
+        run: |
+          npm install --global npm@11.6.2
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+      - name: Build the unsigned release APK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1' >/dev/null
+          npx --no-install expo prebuild --platform android --no-install
+          (cd android && ./gradlew :app:assembleRelease -PcbUnsignedRelease=true \
+            -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --console=plain)
+      - name: Verify the unsigned APK
+        env:
+          CODE: ${{ needs.plan.outputs.android_version_code }}
+          NAME: ${{ needs.plan.outputs.android_version_name }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          bash ../../scripts/mobile/verify-android-apk.sh unsigned "$apk" "$bt/aapt2" "$CODE" "$NAME" "$bt/apksigner"
+          mkdir -p "$RUNNER_TEMP/android-unsigned"
+          cp "$apk" "$RUNNER_TEMP/android-unsigned/cb-connect-unsigned.apk"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/android-unsigned/source-commit.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/android-unsigned/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  android-sign:
+    name: Sign Android (razor-crest)
+    needs: [plan, android-build]
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/mobile
+            apps/mobile/release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/android-unsigned
+      - name: Sign with the owner release key and verify
+        env:
+          CODE: ${{ needs.plan.outputs.android_version_code }}
+          NAME: ${{ needs.plan.outputs.android_version_name }}
+        run: |
+          test "$(cat "$RUNNER_TEMP/android-unsigned/source-commit.txt")" = "$GITHUB_SHA"
+          bash scripts/mobile/sign-android-apk.sh "$RUNNER_TEMP/android-unsigned/cb-connect-unsigned.apk" \
+            "$RUNNER_TEMP/android-signed/cb-connect.apk" "$CODE" "$NAME"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/android-signed/source-commit.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-signed
+          path: ${{ runner.temp }}/android-signed/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Remove local build files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/android-unsigned" "$RUNNER_TEMP/android-signed"
+
+  ios-build:
+    name: Build iPhone (unsigned IPA)
+    needs: plan
+    if: inputs.platforms == 'android-and-iphone'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_MOBILE_ENVIRONMENT: production
+      CB_MOBILE_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Configure the live public client
+        run: |
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs');
+          const { production } = require('./src/auth/targets.json');
+          const key = 'pk_live_' + Buffer.from(production.issuer + '$').toString('base64url');
+          appendFileSync(process.env.GITHUB_ENV,
+            'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=' + key + '\n' +
+            'EXPO_PUBLIC_CONVEX_URL=' + production.convexUrl + '\n');
+          NODE
+      - name: Install dependencies and generate the iOS project
+        run: |
+          xcodebuild -version
+          npm install --global npm@11.6.2
+          npm ci --no-audit --no-fund
+          npx --no-install expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+      - name: Refuse entitlements a free Apple account cannot sign
+        run: |
+          shopt -s nullglob
+          for f in ios/*/*.entitlements; do
+            if grep -Eq 'aps-environment|com\.apple\.developer\.applesignin' "$f"; then
+              echo "::error::$f contains an entitlement a free Apple Personal Team cannot sign"; exit 1
+            fi
+          done
+      - name: Build an unsigned iPhone device app
+        run: |
+          shopt -s nullglob
+          workspaces=(ios/*.xcworkspace)
+          test "${#workspaces[@]}" -eq 1
+          workspace="${workspaces[0]}"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/cb-ios-build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify and package the IPA
+        env:
+          SHORT: ${{ needs.plan.outputs.ios_short_version }}
+          BUILD: ${{ needs.plan.outputs.ios_build_number }}
+        run: |
+          shopt -s nullglob
+          apps=("$RUNNER_TEMP"/cb-ios-build/Build/Products/Release-iphoneos/*.app)
+          test "${#apps[@]}" -eq 1
+          app="${apps[0]}"; plist="$app/Info.plist"
+          pb() { /usr/libexec/PlistBuddy -c "Print $1" "$plist"; }
+          test "$(pb CFBundleIdentifier)" = "$IOS_BUNDLE_ID"
+          test "$(pb CFBundleShortVersionString)" = "$SHORT"
+          test "$(pb CFBundleVersion)" = "$BUILD"
+          test "$(pb CFBundleSupportedPlatforms:0)" = iPhoneOS
+          test -n "$(pb UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName)"
+          icon_file="$(pb CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0)"
+          test -s "$app/${icon_file}@2x.png"
+          lipo -verify_arch arm64 "$app/$(pb CFBundleExecutable)"
+          test -s "$app/main.jsbundle"
+          grep -aq "festive-malamute-715.convex.cloud" "$app/main.jsbundle"
+          test ! -e "$app/embedded.mobileprovision"
+          mkdir -p "$RUNNER_TEMP/ios-stage/Payload" "$RUNNER_TEMP/ios-unsigned"
+          ditto "$app" "$RUNNER_TEMP/ios-stage/Payload/$(basename "$app")"
+          (cd "$RUNNER_TEMP/ios-stage" && ditto -c -k --keepParent Payload "$RUNNER_TEMP/ios-unsigned/cb-connect-unsigned.ipa")
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/ios-unsigned/source-commit.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-unsigned
+          path: ${{ runner.temp }}/ios-unsigned/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  publish:
+    name: Publish GitHub release
+    needs: [plan, android-sign, ios-build]
+    if: >-
+      always() && inputs.mode == 'publish' &&
+      needs.plan.result == 'success' && needs.android-sign.result == 'success' &&
+      (needs.ios-build.result == 'success' || (inputs.platforms == 'android-only' && needs.ios-build.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      NAME: ${{ needs.plan.outputs.release_name }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+      CODE: ${{ needs.plan.outputs.android_version_code }}
+      NOTES: ${{ inputs.notes }}
+      PLATFORMS: ${{ inputs.platforms }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/artifacts
+      - name: Assemble release assets
+        run: |
+          set -euo pipefail
+          a="$RUNNER_TEMP/artifacts"; out="$RUNNER_TEMP/release"; mkdir -p "$out"
+          test "$(cat "$a/android-signed/source-commit.txt")" = "$GITHUB_SHA"
+          cp "$a/android-signed/cb-connect.apk" "$out/CB-Connect-Android-$VERSION.apk"
+          if [ "$PLATFORMS" = android-and-iphone ]; then
+            test "$(cat "$a/ios-unsigned/source-commit.txt")" = "$GITHUB_SHA"
+            cp "$a/ios-unsigned/cb-connect-unsigned.ipa" "$out/CB-Connect-iPhone-$VERSION-unsigned.ipa"
+          fi
+          (cd "$out" && sha256sum CB-Connect-* > SHA256SUMS)
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          ${NOTES:-_No release notes provided._}
+
+          ## Installation
+
+          - **Android:** install \`CB-Connect-Android-$VERSION.apk\`. It installs over earlier CB Connect releases (same signing key, versionCode $CODE). Turn on push in Settings → Push notifications.
+          $( [ "$PLATFORMS" = android-and-iphone ] && echo "- **iPhone:** sign \`CB-Connect-iPhone-$VERSION-unsigned.ipa\` with xtool (or SideStore) and your Apple Account, then install. It connects to the live service. For iPhone push, add cb.builtbynaki.tech to your Home Screen from Safari and turn push on in its Settings." )
+
+          Built from \`$GITHUB_SHA\` by [this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Verify downloads with \`SHA256SUMS\`.
+          EOF
+          sed -i 's/^          //' "$RUNNER_TEMP/notes.md"
+      - name: Create a draft, verify uploads, then publish
+        run: |
+          set -euo pipefail
+          flags=(--draft --target "$GITHUB_SHA" --title "$NAME" --notes-file "$RUNNER_TEMP/notes.md")
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" "$RUNNER_TEMP"/release/*
+          mkdir -p "$RUNNER_TEMP/check"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/check"
+          (cd "$RUNNER_TEMP/check" && sha256sum -c SHA256SUMS)
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false $([ "$PRERELEASE" = true ] && echo --latest=false)
+          url="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)"
+          echo "Published $url" | tee -a "$GITHUB_STEP_SUMMARY"

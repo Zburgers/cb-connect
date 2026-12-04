@@ -214,6 +214,8 @@ Verified on the shared Linux host on 2026-10-27. Check these user-wide installs 
 
 ## Mobile workflow and Convex API boundary
 
+Mobile releases (APK + IPA) are manual: run the **Mobile release** workflow (rehearsal, then publish) per `docs/runbooks/mobile-release.md`. Versions come only from `CB_MOBILE_RELEASE_VERSION` via `apps/mobile/release/version.cjs`; never hand-edit versionCode or build numbers.
+
 Read `docs/plans/2026-10-14-gate-5-mobile-dated-execution.md` before Gate 5 work and use the exact PR/worktree SHA as the qualification identity. The shared host has Node/npm and Android toolchain notes above; switch Node per app, reuse shared download caches, and keep each worktree's `node_modules` and lockfile installs isolated.
 
 - From the repo root, `npm run mobile:typecheck` checks the isolated mobile TypeScript project and contract parity. Use `npm --prefix apps/mobile ci` (Node 22/npm 11) for a clean mobile install, `npm --prefix apps/mobile test` for Vitest, `npm --prefix apps/mobile run doctor` for Expo Doctor, and run Android Gradle tasks from `apps/mobile/android` with the documented JDK 17/SDK environment. Metro/Expo JS export, `assembleDebug`, successful app launch, physical-device privacy validation, and authenticated two-account journeys are separate evidence; report each as PASS, FAIL, BLOCKED, or NOT RUN.
