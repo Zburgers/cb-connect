@@ -52,9 +52,9 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
   return <View style={styles.stack}>
     <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.rule }]}>
       <View style={styles.monthRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shift(-1)} style={[styles.nav, { backgroundColor: palette.paper2 }]}><Ionicons name="chevron-back" size={18} color={palette.foreground} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" hitSlop={8} onPress={() => shift(-1)} style={[styles.nav, { backgroundColor: palette.paper2 }]}><Ionicons name="chevron-back" size={18} color={palette.foreground} /></Pressable>
         <Text accessibilityRole="header" style={[styles.month, { color: palette.foreground }]}>{monthTitle(cursor.year, cursor.month)}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={!canGoForward} onPress={() => shift(1)} style={[styles.nav, { backgroundColor: palette.paper2, opacity: canGoForward ? 1 : 0.35 }]}><Ionicons name="chevron-forward" size={18} color={palette.foreground} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next month" hitSlop={8} disabled={!canGoForward} onPress={() => shift(1)} style={[styles.nav, { backgroundColor: palette.paper2, opacity: canGoForward ? 1 : 0.35 }]}><Ionicons name="chevron-forward" size={18} color={palette.foreground} /></Pressable>
       </View>
       <View style={styles.grid}>
         {WEEK.map((day, index) => <Text key={`w${index}`} style={[styles.weekday, { color: palette.faint }]}>{day}</Text>)}
@@ -63,7 +63,7 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
           const color = cell.phase ? palette.phase[cell.phase] : null;
           const exact = cell.logged && cell.certainty === "exact";
           const background = exact ? palette.phase.menstruation : cell.logged ? tint(palette.phase.menstruation, 0.5) : color ? tint(color, cell.estimate ? 0.13 : 0.26) : "transparent";
-          const textColor = exact ? "#FFFFFF" : cell.logged || cell.phase === "menstruation" ? palette.accentInk : cell.estimate ? palette.faint : palette.foreground;
+          const textColor = exact ? "#1B1C2E" : cell.logged || cell.phase === "menstruation" ? palette.accentInk : cell.estimate ? palette.faint : palette.foreground;
           const loggedLabel = cell.certainty === "approximate" ? ", period recorded, date approximate" : cell.certainty === "legacy_unknown" ? ", period recorded, needs review" : ", period logged";
           return <View key={cell.date} accessible accessibilityLabel={`${cell.day}${cell.today ? ", today" : ""}${cell.logged ? loggedLabel : cell.phase ? `, ${cell.phase === "ovulation" ? "estimated ovulation window" : `${cell.estimate ? "estimated " : ""}${LEGEND.find((item) => item.phase === cell.phase)?.label.toLowerCase()}`}` : ""}`}
             style={[styles.cell, { backgroundColor: background },
@@ -91,8 +91,8 @@ export function CycleOverview({ today, periods, palette, cycleLength: configured
 
 function Stat({ palette, value, label }: { palette: MobilePalette; value: number | null; label: string }) {
   return <View accessible accessibilityLabel={`${value ?? "Not enough data"} ${label}`} style={[styles.stat, { backgroundColor: palette.card, borderColor: palette.rule }]}>
-    <Text allowFontScaling={false} style={[styles.statValue, { color: palette.foreground }]}>{value ?? "—"}</Text>
-    <Text style={[bloomType.caption, { color: palette.faint, fontSize: 12, lineHeight: 16 }]}>{label}</Text>
+    <Text allowFontScaling={false} style={[styles.statValue, { color: palette.foreground }]}>{value ?? "-"}</Text>
+    <Text style={[bloomType.caption, { color: palette.faint, fontSize: 12.5, lineHeight: 17 }]}>{label}</Text>
   </View>;
 }
 
@@ -114,8 +114,8 @@ const styles = StyleSheet.create({
   legend: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 14, marginTop: 12 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, lineHeight: 16 },
-  footnote: { textAlign: "center", fontSize: 11.5, lineHeight: 16, marginTop: 6 },
+  legendText: { fontSize: 12.5, lineHeight: 17 },
+  footnote: { textAlign: "center", fontSize: 12.5, lineHeight: 17, marginTop: 6 },
   stats: { flexDirection: "row", gap: 8 },
   stat: { flex: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10 },
   statValue: { fontFamily: bloomFonts.display, fontSize: 26, lineHeight: 30 },

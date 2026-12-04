@@ -76,7 +76,7 @@ export function RangeCalendar({ palette, today, start, end, onChange, periods, m
             { opacity: disabled ? 0.3 : 1 }]}>
           <View style={[styles.day, logged ? { borderWidth: 1.5, borderColor: palette.phase.menstruation } : null,
             date === today && !inRange ? { borderWidth: 1.5, borderColor: palette.foreground } : null]}>
-            <Text allowFontScaling={false} style={[styles.dayText, { color: inRange ? "#FFFFFF" : palette.foreground, fontFamily: inRange || date === today ? bloomFonts.semibold : bloomFonts.regular }]}>{i + 1}</Text>
+            <Text allowFontScaling={false} style={[styles.dayText, { color: inRange ? "#1B1C2E" : palette.foreground, fontFamily: inRange || date === today ? bloomFonts.semibold : bloomFonts.regular }]}>{i + 1}</Text>
           </View>
         </Pressable>;
       })}

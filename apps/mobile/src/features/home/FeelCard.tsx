@@ -44,9 +44,11 @@ export function FeelCard({ palette, accent }: { palette: MobilePalette; accent?:
   useEffect(() => { setPicked(feelingForScore(record?.painScore)); }, [record?.painScore]);
 
   if (!today || !isValidTimeZone(timeZone)) return null;
+  // Saving merges today's tags and note, so wait until today's record has loaded.
+  const ready = online && rows !== undefined;
 
   const choose = async (feeling: (typeof FEELINGS)[number]) => {
-    if (!online || state === "saving") return;
+    if (!ready || state === "saving") return;
     const previous = picked;
     setPicked(feeling.label);
     setState("saving");
@@ -75,8 +77,8 @@ export function FeelCard({ palette, accent }: { palette: MobilePalette; accent?:
     <View style={styles.grid} accessibilityRole="radiogroup">
       {FEELINGS.map((feeling) => {
         const on = picked === feeling.label;
-        return <Pressable key={feeling.label} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !online }} accessibilityLabel={`Today feels ${feeling.label.toLowerCase()}`}
-          disabled={!online} onPress={() => void choose(feeling)}
+        return <Pressable key={feeling.label} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !ready }} accessibilityLabel={`Today feels ${feeling.label.toLowerCase()}`}
+          disabled={!ready} onPress={() => void choose(feeling)}
           style={({ pressed }) => [styles.option, {
             borderColor: on ? accent ?? palette.foreground : palette.rule,
             borderWidth: on ? 1.5 : 1,

@@ -220,7 +220,7 @@ describe("mobile cycle dashboard", () => {
       title: "Estimated around Mar 8, 2026",
     });
     expect(model?.prediction?.details).toContain(
-      "Estimated range: Mar 6, 2026–Mar 10, 2026",
+      "Estimated range: Mar 6, 2026 to Mar 10, 2026",
     );
     expect(model?.prediction?.details).toContain(
       "A long recorded gap may include an unlogged period; it stays in the history and widens the range.",

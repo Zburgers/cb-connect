@@ -153,7 +153,7 @@ function dateRange(start: string, end: string): string | null {
   if (!formattedStart || !formattedEnd) return null;
   return formattedStart === formattedEnd
     ? formattedStart
-    : `${formattedStart}–${formattedEnd}`;
+    : `${formattedStart} to ${formattedEnd}`;
 }
 
 function cycleStateCard(state: CycleStateV1): CycleCard {

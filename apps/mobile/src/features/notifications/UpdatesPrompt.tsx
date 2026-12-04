@@ -24,13 +24,16 @@ const RELATIONSHIP_PURPOSES = new Set<NotificationPurpose>(["partner_message", "
 export function UpdatesPrompt({ palette, role, partnerName }: { palette: MobilePalette; role: "primary" | "partner"; partnerName: string }): React.JSX.Element | null {
   const online = useConvexConnectionState().isWebSocketConnected;
   const preferences = useQuery(api.queries.notifications.getMyPreferences, online ? {} : "skip");
+  const me = useQuery(api.queries.users.getMe, online ? {} : "skip");
+  const dismissedKey = me?._id ? `${DISMISSED_KEY}-${me._id.replace(/[^A-Za-z0-9._-]/g, "")}` : null;
   const setPreference = useMutation(api.mutations.notifications.setMyPreference);
   const pushDeps = usePushRegistrationDeps();
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void SecureStore.getItemAsync(DISMISSED_KEY).then((value) => setDismissed(value === "1")).catch(() => setDismissed(false));
-  }, []);
+    if (!dismissedKey) return;
+    void SecureStore.getItemAsync(dismissedKey).then((value) => setDismissed(value === "1")).catch(() => setDismissed(false));
+  }, [dismissedKey]);
 
   if (dismissed !== false || !preferences) return null;
   const targets = getVisibleNotificationPurposes(role).filter((purpose) => RELATIONSHIP_PURPOSES.has(purpose));
@@ -38,7 +41,7 @@ export function UpdatesPrompt({ palette, role, partnerName }: { palette: MobileP
   const off = targets.filter((purpose) => byPurpose.get(purpose)?.inAppEnabled !== true);
   if (off.length === 0) return null;
 
-  const dismiss = () => { setDismissed(true); void SecureStore.setItemAsync(DISMISSED_KEY, "1").catch(() => undefined); };
+  const dismiss = () => { setDismissed(true); if (dismissedKey) void SecureStore.setItemAsync(dismissedKey, "1").catch(() => undefined); };
   const turnOn = async () => {
     if (busy) return;
     setBusy(true);

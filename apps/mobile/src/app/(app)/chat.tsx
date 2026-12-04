@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
   presence: { fontFamily: bloomFonts.regular, fontSize: 12.5, lineHeight: 17 },
   who: { flex: 1 },
   chip: { minHeight: 32, borderRadius: 16, paddingHorizontal: 11, flexDirection: "row", alignItems: "center", gap: 4 },
-  chipText: { fontFamily: bloomFonts.semibold, fontSize: 12.5, lineHeight: 16 },
+  chipText: { fontFamily: bloomFonts.semibold, fontSize: 12.5, lineHeight: 17 },
 });

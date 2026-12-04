@@ -97,7 +97,7 @@ export function TodayHeaderView({ palette, myName, partnerName, linked, together
       </Pressable>
     </Link>
     <Link href="/(app)/notifications" asChild>
-      <Pressable accessibilityRole="button" accessibilityLabel={unread ? "Open inbox, unread updates" : "Open inbox"} style={StyleSheet.flatten([styles.bell, { backgroundColor: palette.card, borderColor: palette.rule }])}>
+      <Pressable accessibilityRole="button" hitSlop={6} accessibilityLabel={unread ? "Open inbox, unread updates" : "Open inbox"} style={StyleSheet.flatten([styles.bell, { backgroundColor: palette.card, borderColor: palette.rule }])}>
         <Ionicons name="notifications-outline" size={20} color={palette.foreground} />
         {unread ? <View style={[styles.pip, { backgroundColor: palette.accent, borderColor: palette.surface }]} /> : null}
       </Pressable>

@@ -86,6 +86,7 @@ vi.mock("convex/react", () => ({
 vi.mock("@react-native-community/datetimepicker", () => ({ default: "DateTimePicker" }));
 vi.mock("expo-router", () => ({ useRouter: () => ({ push: () => undefined }) }));
 vi.mock("react-native", () => ({
+  Keyboard: { isVisible: () => false, addListener: () => ({ remove() {} }) },
   AccessibilityInfo: {
     // Reduced motion keeps BloomSheet open/close synchronous in these render-by-hand tests.
     isReduceMotionEnabled: async () => true,

@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 12, paddingVertical: 13, alignItems: "flex-start" },
   title: { fontSize: 15, lineHeight: 20 },
   body: { fontFamily: bloomFonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: 1 },
-  when: { fontFamily: bloomFonts.regular, fontSize: 12, lineHeight: 16, marginTop: 3 },
+  when: { fontFamily: bloomFonts.regular, fontSize: 12.5, lineHeight: 17, marginTop: 3 },
   unread: { width: 9, height: 9, borderRadius: 5, marginTop: 6 },
-  footnote: { fontFamily: bloomFonts.regular, fontSize: 12, lineHeight: 17, textAlign: "center" },
+  footnote: { fontFamily: bloomFonts.regular, fontSize: 12.5, lineHeight: 17, textAlign: "center" },
 });

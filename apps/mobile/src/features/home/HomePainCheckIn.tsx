@@ -15,7 +15,7 @@ import type { PainTag } from "../cycle/CycleDashboardModel";
 const TAGS = [
   ["cramps", "Cramps"],
   ["headache", "Head pressure"],
-  ["back", "Back ache"],
+  ["back", "Backache"],
   ["fatigue", "Low energy"],
   ["other", "Something else"],
 ] as const;
@@ -242,7 +242,7 @@ function PainCheckInForm({
       <View style={styles.intensityRow}>
         <Text style={[styles.hint, styles.flex, { color: palette.muted }]}>Fine-tune · saved as {score}/10</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Decrease pain intensity" accessibilityState={{ disabled: score <= 0 }} disabled={score <= 0}
-          onPress={() => setScore((value) => Math.max(0, value - 1))} style={[styles.stepper, { borderColor: palette.rule }]}>
+          hitSlop={6} onPress={() => setScore((value) => Math.max(0, value - 1))} style={[styles.stepper, { borderColor: palette.rule }]}>
           <Ionicons name="remove" size={17} color={palette.foreground} />
         </Pressable>
         <Text accessibilityLabel={`Pain intensity ${score} out of 10`} style={[styles.score, { color: palette.foreground }]}>{score}</Text>
@@ -314,6 +314,6 @@ const styles = StyleSheet.create({
   score: { minWidth: 24, textAlign: "center", fontFamily: bloomFonts.display, fontSize: 22, lineHeight: 26 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   note: { minHeight: 64, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, textAlignVertical: "top", fontFamily: bloomFonts.regular, fontSize: 15 },
-  counter: { alignSelf: "flex-end", marginTop: -8, fontSize: 12 },
+  counter: { alignSelf: "flex-end", marginTop: -8, fontSize: 12.5, lineHeight: 17 },
   save: { minHeight: 50, borderRadius: 25 },
 });

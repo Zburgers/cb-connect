@@ -24,8 +24,8 @@ export const NUDGE_LABELS: Record<(typeof NUDGE_OPTIONS)[number]["emoji"], strin
 export const NUDGE_PHRASES: Record<string, string> = {
   "💗": "is thinking of you",
   "🤗": "sent you a hug",
-  "☕": "is checking in with tea",
-  "🌙": "wants tonight gentle",
+  "☕": "offered you tea",
+  "🌙": "wishes you a restful night",
   "✨": "says you have their attention",
   "🫶": "is here with you",
 };
@@ -57,13 +57,15 @@ export function NudgeReceivedCard({ palette }: { palette: MobilePalette }): Reac
   const markSeen = useMutation(api.mutations.nudges.markSeen);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [repliedTo, setRepliedTo] = useState<string | null>(null);
   if (!linked || !latest) return null;
   const sender = firstName(latest.senderName);
   const reply = async (emoji: string | null) => {
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      if (emoji) await send({ emoji });
+      // If the reply went out but marking it seen failed, a retry only marks it seen.
+      if (emoji && repliedTo !== latest._id) { await send({ emoji }); setRepliedTo(latest._id); }
       await markSeen({ nudgeId: latest._id });
       if (emoji) showToast(`Sent · ${NUDGE_LABELS[emoji as keyof typeof NUDGE_LABELS] ?? "care"}`);
     } catch {
@@ -135,6 +137,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   care: { width: "31.5%", flexGrow: 1, height: 78, borderRadius: 18, alignItems: "center", justifyContent: "center", gap: 6 },
   careEmoji: { fontSize: 25, lineHeight: 32 },
-  careLabel: { fontFamily: bloomFonts.semibold, fontSize: 12.5, lineHeight: 16 },
+  careLabel: { fontFamily: bloomFonts.semibold, fontSize: 12.5, lineHeight: 17 },
   go: { marginTop: 16, minHeight: 50, borderRadius: 25 },
 });

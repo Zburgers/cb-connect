@@ -66,7 +66,7 @@ export function Chip({ palette, label, selected = false, onPress, accessibilityL
   tone?: "accent";
 }) {
   const fg = selected ? palette.background : tone === "accent" ? palette.accent : palette.foreground;
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }} accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }} accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} onPress={onPress} hitSlop={{ top: 7, bottom: 7, left: 2, right: 2 }}
     style={({ pressed }) => [styles.chip, {
       backgroundColor: selected ? palette.foreground : palette.card,
       borderColor: selected ? palette.foreground : tone === "accent" ? palette.accentSoft : palette.rule,
@@ -95,7 +95,7 @@ export function PillButton({ palette, label, kind = "solid", onPress, disabled, 
     glassy: { bg: "rgba(255,255,255,0.22)", fg: "#FFFFFF", border: "rgba(255,255,255,0.32)" },
   };
   const l = look[kind];
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={compact ? 6 : 2}
     style={({ pressed }) => [styles.pill, compact ? styles.pillCompact : null, grow && !compact ? styles.grow : null,
       { backgroundColor: l.bg, borderColor: l.border, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }, style]}>
     {kind === "glassy" ? <View pointerEvents="none" style={styles.glassyHighlight} /> : null}
@@ -149,7 +149,7 @@ export function ListRow({ palette, icon, iconColor, label, sub, meta, trailing, 
 /** iOS-style toggle in the prototype's green. */
 export function Toggle({ palette, value, onValueChange, accessibilityLabel, disabled }: { palette: MobilePalette; value: boolean; onValueChange: (next: boolean) => void; accessibilityLabel: string; disabled?: boolean }) {
   return <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} accessibilityState={{ checked: value, disabled }} disabled={disabled} onPress={() => onValueChange(!value)}
-    hitSlop={8} style={[styles.toggle, { backgroundColor: value ? palette.online : palette.toggleOff, opacity: disabled ? 0.5 : 1 }]}>
+    hitSlop={12} style={[styles.toggle, { backgroundColor: value ? palette.online : palette.toggleOff, opacity: disabled ? 0.5 : 1 }]}>
     <View style={[styles.knob, { transform: [{ translateX: value ? 18 : 0 }] }]} />
   </Pressable>;
 }

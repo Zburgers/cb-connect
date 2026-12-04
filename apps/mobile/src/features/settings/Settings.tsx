@@ -383,7 +383,7 @@ function ProfileSettings({
       </Card>
       <Text style={[styles.footnote, { color: palette.faint }]}>Account deletion opens once the data-retention policy is approved.</Text>
 
-      <BloomSheet visible={sheet === "cycle"} onClose={closeSheet} palette={palette} title="Your usual cycle" subtitle="Used until your logged history is long enough to speak for itself.">
+      <BloomSheet visible={sheet === "cycle"} onClose={closeSheet} palette={palette} title="Your usual cycle" subtitle="Estimates use these lengths until you’ve logged more cycles.">
         <Stepper palette={palette} label="Cycle length" value={cycleDraft.cycleLength} unit="days" min={21} max={40} disabled={busy}
           onDecrease={() => changeCycleDraft({ cycleLength: cycleDraft.cycleLength - 1 })} onIncrease={() => changeCycleDraft({ cycleLength: cycleDraft.cycleLength + 1 })} />
         <Stepper palette={palette} label="Period length" value={cycleDraft.periodLength} unit="days" min={2} max={8} disabled={busy}
@@ -457,11 +457,11 @@ const PURPOSE_ICONS: Partial<Record<NotificationPurpose, React.ComponentProps<ty
 function Stepper({ palette, label, value, unit, min, max, disabled, onDecrease, onIncrease }: { palette: MobilePalette; label: string; value: number; unit: string; min: number; max: number; disabled: boolean; onDecrease: () => void; onIncrease: () => void }) {
   return <View style={[styles.stepper, { borderColor: palette.rule, backgroundColor: palette.card }]}>
     <Text style={[styles.stepLabel, { color: palette.foreground }]}>{label}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${label.toLowerCase()}`} disabled={disabled || value <= min} onPress={onDecrease} style={[styles.stepButton, { borderColor: palette.rule, opacity: disabled || value <= min ? 0.4 : 1 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${label.toLowerCase()}`} hitSlop={6} disabled={disabled || value <= min} onPress={onDecrease} style={[styles.stepButton, { borderColor: palette.rule, opacity: disabled || value <= min ? 0.4 : 1 }]}>
       <Ionicons name="remove" size={18} color={palette.foreground} />
     </Pressable>
     <Text accessibilityLabel={`${label}: ${value} ${unit}`} style={[styles.stepValue, { color: palette.foreground }]}>{value}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${label.toLowerCase()}`} disabled={disabled || value >= max} onPress={onIncrease} style={[styles.stepButton, { borderColor: palette.rule, opacity: disabled || value >= max ? 0.4 : 1 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${label.toLowerCase()}`} hitSlop={6} disabled={disabled || value >= max} onPress={onIncrease} style={[styles.stepButton, { borderColor: palette.rule, opacity: disabled || value >= max ? 0.4 : 1 }]}>
       <Ionicons name="add" size={18} color={palette.foreground} />
     </Pressable>
   </View>;
@@ -476,8 +476,8 @@ const styles = StyleSheet.create({
   group: { paddingHorizontal: 14, paddingVertical: 2 },
   segment: { flexDirection: "row", borderRadius: 11, padding: 3, marginLeft: "auto" },
   segmentItem: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 },
-  segmentText: { fontFamily: bloomFonts.semibold, fontSize: 12, lineHeight: 15 },
-  footnote: { fontFamily: bloomFonts.regular, fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: 6 },
+  segmentText: { fontFamily: bloomFonts.semibold, fontSize: 12.5, lineHeight: 17 },
+  footnote: { fontFamily: bloomFonts.regular, fontSize: 12.5, lineHeight: 17, textAlign: "center", marginTop: 6 },
   go: { minHeight: 50, borderRadius: 25 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   input: { fontFamily: bloomFonts.regular, fontSize: 15.5, minHeight: 50, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14 },

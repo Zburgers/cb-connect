@@ -30,7 +30,7 @@ type PainDraft = { score: string; tags: PainTag[]; note: string };
 const painTagLabels: Record<string, string> = {
   cramps: "Cramps",
   headache: "Head pressure",
-  back: "Back ache",
+  back: "Backache",
   fatigue: "Low energy",
   other: "Something else",
 };
@@ -144,7 +144,12 @@ export function LoggingScreen() {
   const run = async (work: () => Promise<unknown>, success: string) => {
     setError(""); setSaved(""); setBusy(true);
     try { await work(); setSaved(success); setSheet(null); showToast(success); }
-    catch (failure) { setError(loggingErrorMessage(failure)); }
+    catch (failure) {
+      setError(loggingErrorMessage(failure));
+      // The start was saved but the end wasn't: close the sheet so a retry can't
+      // turn into "it ended" on the start date.
+      if (failure instanceof Error && failure.message === "START_SAVED_END_FAILED") { setSheet(null); setStartDate(""); setEndDate(""); }
+    }
     finally { setBusy(false); }
   };
 
@@ -176,7 +181,7 @@ export function LoggingScreen() {
     const score = Number(painScore);
     if (!Number.isInteger(score) || score < 0 || score > 10) throw new Error("invalid pain score");
     await savePain({ date: selectedPainDate, painScore: score, tags: [...painTags], ...(note ? { note } : {}) });
-  }, "Pain entry saved.");
+  }, "Check-in saved.");
 
   const correct = (period: NonNullable<typeof periodHistory>[number]) => run(async () => {
     if (!periodWritesReady) throw new Error("DATE_CONTEXT_UNAVAILABLE");
@@ -240,7 +245,9 @@ export function LoggingScreen() {
 
   const sortedPeriods = useMemo(() => [...(periodHistory ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)), [periodHistory]);
   const ring = ringFromDashboard(dashboard);
-  const anchor = ring && today ? { start: addDays(today, -(ring.day - 1)), length: ring.length } : null;
+  // Anchor on the server's own date so the calendar and Today's ring agree across midnight and time zones.
+  const anchorDate = dashboard?.calendarDate && /^\d{4}-\d{2}-\d{2}$/.test(dashboard.calendarDate) ? dashboard.calendarDate : today;
+  const anchor = ring && anchorDate ? { start: addDays(anchorDate, -(ring.day - 1)), length: ring.length } : null;
   const recentCheckIns = useMemo(() => [...(painHistory ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), [painHistory]);
   const checkInDates = useMemo(() => new Set((painHistory ?? []).map((entry) => entry.date)), [painHistory]);
   const editingPeriod = editing ? periodHistory?.find((item) => item._id === editing) ?? null : null;
@@ -260,8 +267,12 @@ export function LoggingScreen() {
   const overlap = !openPeriod && today && periodHistory && selectedStartDate
     ? findOverlap(selectedStartDate, endDate || selectedStartDate, today, periodHistory)
     : null;
+  // A past start without an end would create an open period behind later ones.
+  const needsEnd = Boolean(!openPeriod && selectedStartDate && !endDate && periodHistory?.some((item) => item.startDate > selectedStartDate));
   const periodSaveLabel = !selectedStartDate
     ? "Pick a day"
+    : needsEnd
+      ? "Tap the last day too"
     : overlap
       ? `Overlaps your ${overlap.endDate ? formatRange(overlap.startDate, overlap.endDate) : formatShortDate(overlap.startDate)} period`
       : openPeriod
@@ -274,7 +285,7 @@ export function LoggingScreen() {
 
   return <BloomScreen palette={palette}>
     <View style={styles.heading}>
-      <Eyebrow palette={palette}>{partnerView ? "Shared with you · view and assist" : "Your private record"}</Eyebrow>
+      <Eyebrow palette={palette}>{partnerView ? "Shared with you · view and assist" : "Your cycle history"}</Eyebrow>
       <Title palette={palette} text="Cycle" />
     </View>
     {!online ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.muted }]}>Offline. Nothing can be saved until your connection returns.</Text> : null}
@@ -331,7 +342,7 @@ export function LoggingScreen() {
       {today && periodHistory ? <Card palette={palette} style={styles.calendarCard}>
         <RangeCalendar palette={palette} today={today} periods={openPeriod ? periodHistory.filter((item) => item._id !== openPeriod._id) : periodHistory}
           start={selectedStartDate || null} end={endDate || null} singleDay={Boolean(openPeriod)}
-          maxDate={role === "primary" ? today : null} minDate={openPeriod?.startDate ?? null}
+          maxDate={today} minDate={openPeriod?.startDate ?? null}
           onChange={({ start, end }) => { setStartDate(start ?? ""); setEndDate(end ?? ""); }} />
       </Card> : null}
       {factsEnabled ? <View style={styles.quick}>
@@ -340,7 +351,7 @@ export function LoggingScreen() {
       </View> : null}
       {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
       <PillButton palette={palette} label={busy ? "Saving…" : periodSaveLabel} accessibilityLabel={openPeriod ? "Confirm end" : "Save period"}
-        disabled={disabledPeriod || !selectedStartDate.trim() || Boolean(overlap)} onPress={() => void savePeriod()} style={styles.go} grow={false} />
+        disabled={disabledPeriod || !selectedStartDate.trim() || Boolean(overlap) || needsEnd} onPress={() => void savePeriod()} style={styles.go} grow={false} />
     </BloomSheet>
 
     <BloomSheet visible={sheet === "edit" && Boolean(editingPeriod)} onClose={closeSheet} palette={palette} title="Change these dates">
@@ -381,7 +392,7 @@ export function LoggingScreen() {
       </View>
       <View style={styles.scoreRow}>
         <Text style={[styles.hint, { color: palette.muted }]}>Pain score</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Less pain" disabled={disabledPain || Number(painScore) <= 0} onPress={() => setPainScore(String(Math.max(0, Number(painScore) - 1)))} style={[styles.step, { borderColor: palette.rule }]}><Ionicons name="remove" size={18} color={palette.foreground} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Less pain" disabled={disabledPain || Number(painScore) <= 0} hitSlop={6} onPress={() => setPainScore(String(Math.max(0, Number(painScore) - 1)))} style={[styles.step, { borderColor: palette.rule }]}><Ionicons name="remove" size={18} color={palette.foreground} /></Pressable>
         <Text accessibilityLabel={`Pain score ${painScore} out of 10`} style={[styles.score, { color: palette.foreground }]}>{painScore}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="More pain" disabled={disabledPain || Number(painScore) >= 10} onPress={() => setPainScore(String(Math.min(10, Number(painScore) + 1)))} style={[styles.step, { borderColor: palette.rule }]}><Ionicons name="add" size={18} color={palette.foreground} /></Pressable>
       </View>

@@ -336,7 +336,7 @@ describe("LoggingScreen actions", () => {
     const screen = tree as React.ReactElement;
     expect(screen.type).toBe(BloomScreen);
     const text = textContent(tree);
-    expect(text).toContain("YOUR PRIVATE RECORD");
+    expect(text).toContain("YOUR CYCLE HISTORY");
     expect(find(tree, (element) => element.type === "Text" && (element.props as { accessibilityRole?: string }).accessibilityRole === "header" && textContent((element.props as { children?: React.ReactNode }).children) === "Cycle")).toBeDefined();
     const groups = ["PERIODS", "MORE"];
     for (const group of groups) expect(text).toContain(group);
@@ -652,14 +652,14 @@ describe("LoggingScreen actions", () => {
     expect(startAssist).toHaveBeenCalledWith({ startDate: primaryToday, startCertainty: "exact" });
   });
 
-  it("leaves partner-assisted picker bounds to the primary calendar while keeping primary bounds", async () => {
+  it("caps partner-assisted picks at today (the server checks the primary calendar) and keeps primary bounds", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-26T20:00:00.000Z"));
     runtime.access = "partner";
     runtime.account = { timeZone: "America/Los_Angeles" };
 
     let tree = await openPeriodSheet();
-    expect(calendar(tree).maxDate).toBeNull();
+    expect(calendar(tree).maxDate).toBe("2026-10-26");
 
     runtime.state = [];
     runtime.periods = openPeriod;

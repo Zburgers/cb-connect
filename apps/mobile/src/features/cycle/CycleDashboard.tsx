@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   heading: { gap: 3, marginTop: 6 },
   ringBlock: { alignItems: "center", gap: 10, marginTop: 6 },
-  fine: { fontFamily: bloomFonts.regular, fontSize: 12, lineHeight: 16, textAlign: "center" },
+  fine: { fontFamily: bloomFonts.regular, fontSize: 12.5, lineHeight: 17, textAlign: "center" },
   tip: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   tipIcon: { marginTop: 1 },
   helpRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 11 },
@@ -239,5 +239,5 @@ const styles = StyleSheet.create({
   supportTitle: { marginTop: 4, marginBottom: 6 },
   supportRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 5 },
   supportDot: { width: 7, aspectRatio: 1, borderRadius: 4, marginTop: 7 },
-  supportNote: { marginTop: 8, fontSize: 12.5 },
+  supportNote: { marginTop: 8, fontSize: 12.5, lineHeight: 17 },
 });

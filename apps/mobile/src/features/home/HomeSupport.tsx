@@ -50,7 +50,7 @@ export function HomeSupport({
         {support.painTip ? (
           <BloomPanel palette={palette} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.outline }]}>
             <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>
-              How to help without making it weird
+              Ways to help today
             </Text>
             {support.painTip.suggestions.map((suggestion, index) => (
               <View key={`${index}-${suggestion}`} style={styles.suggestion}>
