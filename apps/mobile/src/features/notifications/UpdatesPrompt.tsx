@@ -58,9 +58,11 @@ export function UpdatesPrompt({ palette, role, partnerName }: { palette: MobileP
         // Push needs the device registered AND push enabled per purpose (server checks both).
         const result = await enablePushOnThisDevice(pushDeps).catch(() => ({ status: "token_unavailable" as const }));
         if (result.status === "enabled") {
+          let failed = 0;
           for (const purpose of targets) {
-            await setPushPreference({ purpose: purpose as never, pushEnabled: true }).catch(() => undefined);
+            await setPushPreference({ purpose: purpose as never, pushEnabled: true }).catch(() => { failed += 1; });
           }
+          if (failed > 0) pushNote = " · some notifications couldn’t be turned on, check You";
         } else {
           pushNote = result.status === "permission_denied" ? " · notifications are blocked in system settings" : " · push isn’t available on this device right now";
         }

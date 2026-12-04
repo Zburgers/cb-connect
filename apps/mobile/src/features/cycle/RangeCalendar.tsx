@@ -41,7 +41,7 @@ export function RangeCalendar({ palette, today, start, end, onChange, periods, m
   const pick = (date: string) => {
     if (singleDay) return onChange({ start: date, end: null });
     if (!start || end || date < start) return onChange({ start: date, end: null });
-    if (date === start) return onChange({ start: null, end: null });
+    // Tapping the start again makes it a one-day period (start = end).
     onChange({ start, end: date });
   };
 
