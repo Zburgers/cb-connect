@@ -60,6 +60,7 @@ vi.mock("expo-file-system", () => ({
   File: class { uri = "file:///cache/history.csv"; exists = true; create() {} write(contents: string) { runtime.writeFile(contents); } delete() { runtime.deleteFile(); } },
   Paths: { cache: "file:///cache" },
 }));
+vi.mock("../cycle/CycleOverview", () => ({ CycleOverview: "CycleOverview" }));
 vi.mock("expo-sharing", () => ({ shareAsync: (...args: unknown[]) => runtime.shareFile(...args) }));
 
 vi.mock("convex/react", () => ({
@@ -254,7 +255,7 @@ describe("LoggingScreen actions", () => {
   });
 
   it("uses readable theme surfaces for inputs and history cards in both color schemes", () => {
-    for (const [scheme, background, foreground] of [["light", "#FFFAF7", "#161729"], ["dark", "#222333", "#F6EEE8"]]) {
+    for (const [scheme, background, foreground] of [["light", "#FFFDFB", "#1B1C2E"], ["dark", "#1E1F2F", "#F4ECE6"]]) {
       runtime.scheme = scheme;
       runtime.periods = openPeriod;
       const tree = render();
@@ -270,7 +271,7 @@ describe("LoggingScreen actions", () => {
     const tree = render();
     const screen = tree as React.ReactElement;
     expect(screen.type).toBe(BloomScreen);
-    expect(screen?.props).toMatchObject({ title: "Log and history", eyebrow: "YOUR PRIVATE RECORD" });
+    expect(screen?.props).toMatchObject({ title: "Cycle", eyebrow: "YOUR PRIVATE RECORD" });
     const labels = ["Period entry", "Private pain log", "Cycle history"];
     for (const label of labels) {
       expect(find(tree, (element) => element.type === BloomPanel && (element.props as { accessibilityLabel?: string }).accessibilityLabel === label)).toBeDefined();

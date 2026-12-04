@@ -1,11 +1,8 @@
 import React, { useContext, useEffect, useState } from "react";
-import { Link } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import {
   ActivityIndicator,
   AppState,
-  Pressable,
   StyleSheet,
   useColorScheme,
   View,
@@ -20,6 +17,11 @@ import { AccessContext } from "../../navigation/accessContext";
 import { mobileColors } from "../../theme/tokens";
 import { HomeNudges } from "../home/HomeNudges";
 import { HomeSupport } from "../home/HomeSupport";
+import { partnerDisplayName, TodayHeader } from "../home/TodayHeader";
+import { CycleRing } from "./CycleRing";
+import { PeriodCard } from "./PeriodCard";
+import { isDateOnly } from "./cycleVisualModel";
+import { periodTimingFromDashboard, ringFromDashboard, todayEyebrow, todayTitle } from "./todayModel";
 import {
   getCycleDashboardPresentation,
   nextCalendarDate,
@@ -107,34 +109,25 @@ export function CycleDashboardView({ model, data, palette }: {
 }): React.JSX.Element {
   const access = useContext(AccessContext);
   const linked = access === "primary" || access === "partner";
-  return <BloomScreen palette={palette} eyebrow="CB Connect" title="Welcome back" subtitle={model.role === "partner" ? "Support signals are shown only when your partner has shared them." : "Today’s rhythm, translated into support."} headerAction={
-    <Link href="/(app)/notifications" asChild>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open inbox" style={StyleSheet.flatten([styles.inboxBell, { backgroundColor: palette.surface, borderColor: palette.outline }])}>
-        <Ionicons name="notifications-outline" size={23} color={palette.foreground} />
-      </Pressable>
-    </Link>
-  }>
+  const couple = useQuery(api.queries.couples.getCoupleStatus, linked && model.role === "partner" ? {} : "skip");
+  const ring = ringFromDashboard(data);
+  const partnerName = model.role === "partner" ? partnerDisplayName(couple?.partner) ?? "Your partner" : null;
+  const dark = palette === mobileColors.dark;
+  return <BloomScreen palette={palette}>
+    <TodayHeader palette={palette} />
+    <View style={styles.heading}>
+      <Text style={[bloomType.label, { color: palette.faint }]}>{todayEyebrow(data.calendarDate, partnerName).toUpperCase()}</Text>
+      <Text accessibilityRole="header" style={[bloomType.display, { color: palette.foreground }]}>{todayTitle(ring, model.role)}</Text>
+    </View>
+    {model.role === "primary" && isDateOnly(data.calendarDate) ? <PeriodCard palette={palette} today={data.calendarDate} {...periodTimingFromDashboard(data)} /> : null}
+    {ring ? <CycleRing day={ring.day} length={ring.length} phase={ring.phase} palette={palette} /> : null}
     {model.message ? <BloomNotice palette={palette}>{model.message}</BloomNotice> : null}
-    {model.state ? <CycleCardView card={model.state} palette={palette} hero /> : null}
+    {model.state ? <CycleCardView card={model.state} palette={palette} hero={!ring} /> : null}
     {model.prediction ? <CycleCardView card={model.prediction} palette={palette} /> : null}
-    {model.role !== "partner" ? <BloomNotice palette={palette} tone="sage">{access === "unlinked_primary" ? "You can track privately without linking a partner." : "Choose what your partner can see in sharing controls."}</BloomNotice> : null}
-    <Link href="/(app)/log" asChild>
-      <Pressable accessibilityRole="button" style={({ pressed }) => StyleSheet.flatten([styles.quickAction, { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 }])}>
-        <Text style={[bloomType.button, { color: palette.onAccent }]}>Log and view history</Text>
-      </Pressable>
-    </Link>
-    <HomeSupport data={data} dark={palette === mobileColors.dark} />
-    <HomeNudges dark={palette === mobileColors.dark} />
-    {linked || access === "unlinked_primary" ? <Link href="/(app)/partner" asChild>
-      <Pressable accessibilityRole="button" accessibilityLabel={linked ? "Open partner connection and sharing controls" : "Invite a partner (optional)"} style={StyleSheet.flatten([styles.secondaryAction, { backgroundColor: palette.surface, borderColor: palette.outline }])}>
-        <Text style={[bloomType.button, { color: palette.foreground }]}>{linked ? "Partner connection and sharing" : "Invite a partner (optional)"}</Text>
-      </Pressable>
-    </Link> : null}
-    {linked ? <Link href="/(app)/chat" asChild>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open private chat" style={StyleSheet.flatten([styles.secondaryAction, { backgroundColor: palette.surface, borderColor: palette.outline }])}>
-        <Text style={[bloomType.button, { color: palette.foreground }]}>Open private chat</Text>
-      </Pressable>
-    </Link> : null}
+    <HomeSupport data={data} dark={dark} />
+    <HomeNudges dark={dark} />
+    {model.role !== "partner" ? <BloomNotice palette={palette} tone="sage">{access === "unlinked_primary" ? "You can track privately without linking a partner." : "Choose what your partner can see from Us."}</BloomNotice> : null}
+    <View style={styles.dockSpace} />
   </BloomScreen>;
 }
 
@@ -157,8 +150,7 @@ export function CycleCardView({ card, palette, hero = false }: {
 
 const styles = StyleSheet.create({
   loading: { flex: 1, justifyContent: "center", alignItems: "center", gap: 16, padding: 24 },
-  inboxBell: { minHeight: 48, minWidth: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, borderWidth: 1 },
-  secondaryAction: { minHeight: 52, borderWidth: 1, borderRadius: 20, justifyContent: "center", alignItems: "center", padding: 14 },
+  heading: { gap: 4, marginTop: -6 },
+  dockSpace: { minHeight: 64 },
   disclaimer: { paddingTop: 10 },
-  quickAction: { minHeight: 54, borderRadius: 20, justifyContent: "center", alignItems: "center", padding: 14 },
 });

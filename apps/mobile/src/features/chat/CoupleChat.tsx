@@ -3,17 +3,19 @@ import { usePaginatedQuery, useMutation, useConvexConnectionState } from "convex
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { api } from "../../convex/api";
-import { mobileColors } from "../../theme/tokens";
+import { mobileColors, type PhaseKey } from "../../theme/tokens";
+import { ReactionBadges, ReactionPicker, REACTIONS, type ReactionAnchor } from "./ReactionPicker";
 import { bloomType } from "../../theme/typography";
 import { BloomPanel, BloomNotice } from "../../components/BloomPanel";
 import { BloomText as Text } from "../../components/BloomText";
 import { latestUnreadPartnerMessage, orderMessagesForDisplay } from "../partner/partnerAccess";
 
-const REACTIONS = ["💗", "✨", "🫶", "😂", "🥺", "🌙"];
 const QUICK_COMPOSE = ["Thinking of you.", "Want me to handle dinner?", "I am here. No pressure to explain."];
 
-export function CoupleChat({ dark = false, relationshipGeneration }: { dark?: boolean; relationshipGeneration: string }): React.JSX.Element {
+export function CoupleChat({ dark = false, relationshipGeneration, phase = null }: { dark?: boolean; relationshipGeneration: string; phase?: PhaseKey | null }): React.JSX.Element {
   const palette = dark ? mobileColors.dark : mobileColors.light;
+  const reactionTint = phase ? palette.phase[phase] : palette.accent;
+  const [picker, setPicker] = useState<{ id: string; anchor: ReactionAnchor; mine: string[] } | null>(null);
   const connection = useConvexConnectionState();
   const connected = connection.isWebSocketConnected;
   const { results, status, loadMore } = usePaginatedQuery(
@@ -185,34 +187,16 @@ export function CoupleChat({ dark = false, relationshipGeneration }: { dark?: bo
       >
         <Text style={[bloomType.caption, { color: palette.muted }]}>A private conversation between you and your partner</Text>
         {messages.map((message) => (
-          <View key={message._id} style={[styles.message, { backgroundColor: message.isMine ? palette.highlight : palette.surface, borderColor: palette.outline, alignSelf: message.isMine ? "flex-end" : "flex-start" }]}>
-            <Text style={[bloomType.label, { color: message.isMine ? palette.accent : palette.foreground }]}>{message.isMine ? "YOU" : message.senderName}</Text>
-            <Text allowFontScaling style={[bloomType.body, { color: palette.foreground }]}>{message.body}</Text>
-            <Text allowFontScaling style={[bloomType.caption, { color: palette.muted }]}>
-              {message.readAt ? "Read" : message.deliveredAt ? "Delivered" : "Sent"}
-            </Text>
-            <View style={styles.reactions}>
-              {REACTIONS.map((emoji) => {
-                const reaction = message.reactions.find((entry) => entry.emoji === emoji);
-                return (
-                  <Pressable
-                    key={emoji}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${reaction?.isMine ? "Remove" : "Add"} ${emoji} reaction to message from ${message.senderName}`}
-                    accessibilityState={{ selected: reaction?.isMine ?? false }}
-                    onPress={() => void reactToMessage({ messageId: message._id, emoji }).catch(() => {
-                      setError("Reaction not saved. Try again.");
-                    })}
-                    style={styles.reactionButton}
-                  >
-                    <Text style={{ color: palette.foreground }}>
-                      {emoji}{reaction ? ` ${reaction.count}` : ""}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <MessageBubble
+            key={message._id}
+            message={message}
+            palette={palette}
+            reactionTint={reactionTint}
+            onReact={(emoji) => void reactToMessage({ messageId: message._id, emoji }).catch(() => {
+              setError("Reaction not saved. Try again.");
+            })}
+            onOpenReactions={(anchor) => setPicker({ id: message._id, anchor, mine: message.reactions.filter((entry) => entry.isMine).map((entry) => entry.emoji) })}
+          />
         ))}
         {messages.length === 0 && status !== "LoadingFirstPage" ? (
           <BloomPanel palette={palette} variant="sage"><Text style={[bloomType.body, { color: palette.foreground }]}>Start a private conversation. Messages stay between you and your partner.</Text></BloomPanel>
@@ -276,8 +260,61 @@ export function CoupleChat({ dark = false, relationshipGeneration }: { dark?: bo
       </Pressable>
       </ScrollView>
     </View>
+    <ReactionPicker anchor={picker?.anchor ?? null} palette={palette} dark={dark} mine={picker?.mine ?? []} onClose={() => setPicker(null)}
+      onPick={(emoji) => {
+        const target = picker;
+        setPicker(null);
+        if (target) void reactToMessage({ messageId: target.id as never, emoji }).catch(() => setError("Reaction not saved. Try again."));
+      }} />
     </KeyboardAvoidingView>
   );
+}
+
+type ChatMessage = {
+  _id: string;
+  body: string;
+  isMine: boolean;
+  senderName: string;
+  readAt?: number | null;
+  deliveredAt?: number | null;
+  reactions: readonly { emoji: string; count: number; isMine: boolean }[];
+};
+
+/** One bubble. Long-press (or the accessibility action) opens the glass reaction picker above it. */
+function MessageBubble({ message, palette, reactionTint, onReact, onOpenReactions }: {
+  message: ChatMessage;
+  palette: typeof mobileColors.light | typeof mobileColors.dark;
+  reactionTint: string;
+  onReact: (emoji: string) => void;
+  onOpenReactions: (anchor: ReactionAnchor) => void;
+}) {
+  const ref = useRef<View | null>(null);
+  const open = () => ref.current?.measureInWindow((x, y, width, height) => onOpenReactions({ x, y, width, height, isMine: message.isMine }));
+  const status = message.readAt ? "Read" : message.deliveredAt ? "Delivered" : "Sent";
+  return <View style={[styles.bubbleRow, { alignItems: message.isMine ? "flex-end" : "flex-start", marginBottom: message.reactions.length ? 14 : 0 }]}>
+    <Pressable
+      ref={ref}
+      collapsable={false}
+      delayLongPress={260}
+      onLongPress={open}
+      accessibilityRole="text"
+      accessibilityLabel={`${message.isMine ? "You" : message.senderName}: ${message.body}. ${status}.`}
+      accessibilityHint="Long press to react"
+      accessibilityActions={[{ name: "react", label: "Add a reaction" }]}
+      onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "react") open(); }}
+      style={({ pressed }) => [styles.message, {
+        backgroundColor: message.isMine ? palette.highlight : palette.surface,
+        borderColor: palette.outline,
+        borderBottomRightRadius: message.isMine ? 8 : 22,
+        borderBottomLeftRadius: message.isMine ? 22 : 8,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+      }]}
+    >
+      <Text allowFontScaling style={[bloomType.body, { color: palette.foreground }]}>{message.body}</Text>
+      <ReactionBadges reactions={message.reactions} tint={reactionTint} palette={palette} isMine={message.isMine} onPress={onReact} />
+    </Pressable>
+    {message.isMine ? <Text allowFontScaling style={[bloomType.caption, styles.status, { color: palette.muted }]}>{status}</Text> : null}
+  </View>;
 }
 
 const styles = StyleSheet.create({
@@ -290,7 +327,9 @@ const styles = StyleSheet.create({
   controlContent: { gap: 10, paddingBottom: 4 },
   quickScroll: { flexGrow: 0, flexShrink: 0 },
   messageList: { gap: 12, paddingVertical: 8 },
-  message: { gap: 6, padding: 14, borderRadius: 22, borderWidth: 1, maxWidth: "88%" },
+  bubbleRow: { width: "100%" },
+  message: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderWidth: 1, maxWidth: "82%", minHeight: 44, justifyContent: "center" },
+  status: { fontSize: 11.5, lineHeight: 15, marginTop: 3, marginRight: 6 },
   reactions: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   quickCompose: { flexDirection: "row", gap: 8, alignItems: "center" },
   quickChip: { minHeight: 48, borderWidth: 1, borderRadius: 20, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 9 },

@@ -8,6 +8,8 @@ import { loggingApi } from "./loggingApi";
 import { AccessContext } from "../../navigation/accessContext";
 import { mobileColors } from "../../theme/tokens";
 import { BloomNotice, BloomPanel } from "../../components/BloomPanel";
+import { CycleOverview } from "../cycle/CycleOverview";
+import { calendarEstimatesAllowed } from "../cycle/todayModel";
 import { BloomScreen } from "../../components/BloomScreen";
 import { bloomType } from "../../theme/typography";
 import { BloomText as Text } from "../../components/BloomText";
@@ -61,6 +63,9 @@ export function LoggingScreen() {
     ? { startDate: dateDaysAgo(90, now, timeZone), endDate: today }
     : "skip");
   const capabilities = useQuery(api.queries.capabilities.getCapabilities, online ? {} : "skip");
+  const cycleSettings = useQuery(api.queries.history.getCycleSettings, online && role === "primary" ? {} : "skip");
+  const dashboard = useQuery(api.queries.dashboard.getDashboardData, online ? {} : "skip");
+  const estimatesAllowed = calendarEstimatesAllowed(dashboard, cycleSettings?.predictionPaused);
   const factsEnabled = capabilities?.cycleFactsV1 === true;
   const startSelf = useMutation(loggingApi.periods.logPeriodStart);
   const endSelf = useMutation(loggingApi.periods.logPeriodEnd);
@@ -219,7 +224,8 @@ export function LoggingScreen() {
     }
   };
 
-  return <BloomScreen palette={palette} eyebrow="YOUR PRIVATE RECORD" title="Log and history">
+  return <BloomScreen palette={palette} eyebrow={role === "partner" ? "SHARED WITH YOU · VIEW AND ASSIST" : "YOUR PRIVATE RECORD"} title="Cycle">
+    {today && periodHistory !== undefined ? <CycleOverview today={today} periods={periodHistory} palette={palette} cycleLength={cycleSettings?.cycleLength} periodLength={cycleSettings?.periodLength} estimatesAllowed={estimatesAllowed} /> : null}
     {!online ? <BloomNotice palette={palette} alert>Offline. Nothing can be saved until your connection returns.</BloomNotice> : null}
     {online && account === undefined ? <BloomNotice palette={palette}>Loading account timezone…</BloomNotice> : null}
     {online && account !== undefined && !isValidTimeZone(timeZone) ? <BloomNotice palette={palette} alert>Account timezone is unavailable. Update it in Settings before logging.</BloomNotice> : null}

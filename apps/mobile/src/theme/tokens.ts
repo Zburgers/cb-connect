@@ -1,48 +1,89 @@
+/**
+ * Bloom v2 palette. Phase colours share one lightness/chroma band (OKLCH
+ * L≈0.66-0.78, C≈0.07-0.12) and differ only in hue, so they sit together
+ * without fighting. Text/action pairs keep WCAG AA (accent on white 5.15:1,
+ * dark accent on ink 8.5:1). Input outlines are unchanged from CB-07.
+ */
+export const phaseKeys = ["menstruation", "follicular", "ovulation", "luteal"] as const;
+export type PhaseKey = (typeof phaseKeys)[number];
+
 export const mobileColors = {
   light: {
-    background: "#F9F3ED",
-    surface: "#FFFAF7",
-    foreground: "#161729",
-    muted: "#525365",
-    accent: "#A53D30",
-    border: "#E6D6CE",
-    highlight: "#F6DDD5",
-    glass: "rgba(255, 250, 247, 0.78)",
-    onAccent: "#FFFAF7",
-    rim: "rgba(255, 255, 255, 0.9)",
+    background: "#FAF5F0",
+    surface: "#FFFDFB",
+    foreground: "#1B1C2E",
+    muted: "#565769",
+    faint: "#8C8D9C",
+    accent: "#B14F45",
+    accentInk: "#A34943",
+    border: "#EADFD6",
+    highlight: "#F5E4DF",
+    glass: "rgba(255, 253, 251, 0.82)",
+    onAccent: "#FFFFFF",
+    rim: "rgba(255, 255, 255, 0.92)",
+    rimSoft: "rgba(255, 255, 255, 0.3)",
     outline: "#D7B6AA",
     controlBorder: "#9B776B",
     sage: "#4C6753",
-    sageSurface: "#E4EBDF",
-    dockTint: "rgba(255, 250, 247, 0.18)",
-    dockSelection: "rgba(246, 221, 213, 0.48)",
-    reflection: ["rgba(255,255,255,0.72)", "rgba(255,255,255,0.04)", "rgba(255,255,255,0.28)"] as const,
-    atmosphere: ["#F6DCD4", "#F9F3ED", "#EAE1F1"] as const,
+    sageSurface: "#E6EEE4",
+    online: "#3E9B5C",
+    dockTint: "rgba(255, 255, 255, 0.14)",
+    dockSelection: "rgba(177, 79, 69, 0.10)",
+    lens: "rgba(255, 255, 255, 0.34)",
+    tab: "rgba(27, 28, 46, 0.72)",
+    sheet: "rgba(255, 253, 251, 0.9)",
+    scrim: "rgba(10, 10, 20, 0.22)",
+    reflection: ["rgba(255,255,255,0.55)", "rgba(255,255,255,0.03)", "rgba(255,255,255,0.18)"] as const,
+    atmosphere: ["#F6E2DC", "#FAF5F0", "#ECE5F2"] as const,
+    phase: { menstruation: "#D2736E", follicular: "#85B18E", ovulation: "#DBB06B", luteal: "#9A87BC" },
     noticeBackground: "#FEF3C7",
     noticeForeground: "#713F12",
   },
   dark: {
-    background: "#0E1020",
-    surface: "#222333",
-    foreground: "#F6EEE8",
-    muted: "#D2C8C5",
-    accent: "#FFB1A3",
-    border: "#4A3D42",
-    highlight: "#503635",
-    glass: "rgba(34, 35, 51, 0.88)",
+    background: "#11121D",
+    surface: "#1E1F2F",
+    foreground: "#F4ECE6",
+    muted: "#CFC6C3",
+    faint: "#8F8A94",
+    accent: "#F19F91",
+    accentInk: "#F2A7A0",
+    border: "#30314A",
+    highlight: "#3A2A30",
+    glass: "rgba(30, 31, 47, 0.86)",
     onAccent: "#161729",
-    rim: "rgba(255, 225, 211, 0.3)",
+    rim: "rgba(255, 255, 255, 0.4)",
+    rimSoft: "rgba(255, 255, 255, 0.08)",
     outline: "#795D62",
     controlBorder: "#A88791",
     sage: "#C4D4BB",
-    sageSurface: "#28382F",
-    dockTint: "rgba(22, 23, 41, 0.18)",
-    dockSelection: "rgba(255, 177, 163, 0.14)",
-    reflection: ["rgba(255,225,211,0.28)", "rgba(255,225,211,0.01)", "rgba(255,225,211,0.10)"] as const,
-    atmosphere: ["#3A2634", "#101321", "#28233C"] as const,
+    sageSurface: "#243026",
+    online: "#5CC27D",
+    dockTint: "rgba(40, 42, 62, 0.28)",
+    dockSelection: "rgba(241, 159, 145, 0.14)",
+    lens: "rgba(255, 255, 255, 0.1)",
+    tab: "rgba(244, 236, 230, 0.72)",
+    sheet: "rgba(30, 31, 47, 0.92)",
+    scrim: "rgba(0, 0, 0, 0.4)",
+    reflection: ["rgba(255,236,226,0.22)", "rgba(255,236,226,0.01)", "rgba(255,236,226,0.08)"] as const,
+    atmosphere: ["#2E2230", "#11121D", "#24203A"] as const,
+    phase: { menstruation: "#E18883", follicular: "#97BC9D", ovulation: "#E4BD81", luteal: "#AB9BCB" },
     noticeBackground: "#713F12",
     noticeForeground: "#FFF7ED",
   },
 } as const;
 
 export type MobilePalette = typeof mobileColors.light | typeof mobileColors.dark;
+
+/**
+ * Mood fields: an analogous trio around each phase hue at low chroma. The
+ * first field is "you", the second is your partner, the third is ambient.
+ */
+export const moodPalettes = {
+  menstruation: ["#DA827F", "#B67594", "#E4B196"],
+  follicular: ["#E6BB96", "#A3C9AA", "#E9B5B5"],
+  ovulation: ["#E8C586", "#E79C7E", "#E3ACC0"],
+  luteal: ["#AC9AD0", "#8091BE", "#D4A9C0"],
+  neutral: ["#E1A79D", "#AA9DC5", "#DABFA2"],
+} as const;
+
+export type MoodKey = keyof typeof moodPalettes;

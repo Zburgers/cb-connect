@@ -3,7 +3,7 @@
 exports[`Bloom Home presentation > retains public state copy and health caveats for Calendar estimates are paused 1`] = `
 {
   "darkSurface": {
-    "backgroundColor": "#503635",
+    "backgroundColor": "#3A2A30",
     "borderColor": "#795D62",
   },
   "light": [
@@ -44,7 +44,7 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Follicular 1`] = `
 {
   "darkSurface": {
-    "backgroundColor": "#503635",
+    "backgroundColor": "#3A2A30",
     "borderColor": "#795D62",
   },
   "light": [
@@ -91,7 +91,7 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Luteal 1`] = `
 {
   "darkSurface": {
-    "backgroundColor": "#503635",
+    "backgroundColor": "#3A2A30",
     "borderColor": "#795D62",
   },
   "light": [
@@ -138,7 +138,7 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Menstruation 1`] = `
 {
   "darkSurface": {
-    "backgroundColor": "#503635",
+    "backgroundColor": "#3A2A30",
     "borderColor": "#795D62",
   },
   "light": [
@@ -185,7 +185,7 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Not enough information 1`] = `
 {
   "darkSurface": {
-    "backgroundColor": "#503635",
+    "backgroundColor": "#3A2A30",
     "borderColor": "#795D62",
   },
   "light": [
@@ -226,7 +226,7 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Ovulation 1`] = `
 {
   "darkSurface": {
-    "backgroundColor": "#503635",
+    "backgroundColor": "#3A2A30",
     "borderColor": "#795D62",
   },
   "light": [
@@ -279,7 +279,7 @@ exports[`Bloom Home presentation > retains public state copy and health caveats 
 exports[`Bloom Home presentation > retains public state copy and health caveats for Timing is uncertain 1`] = `
 {
   "darkSurface": {
-    "backgroundColor": "#503635",
+    "backgroundColor": "#3A2A30",
     "borderColor": "#795D62",
   },
   "light": [

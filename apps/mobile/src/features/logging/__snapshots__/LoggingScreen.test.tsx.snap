@@ -31,6 +31,6 @@ exports[`LoggingScreen actions > groups logging into period, private pain, and h
     "Private pain log",
     "Cycle history",
   ],
-  "title": "Log and history",
+  "title": "Cycle",
 }
 `;

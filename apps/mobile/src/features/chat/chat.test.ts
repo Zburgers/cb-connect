@@ -50,6 +50,7 @@ vi.mock("react-native", () => ({
 
 
 vi.mock("expo-router", () => ({ useFocusEffect: () => undefined }));
+vi.mock("./ReactionPicker", () => ({ REACTIONS: ["💗", "✨", "🫶", "😂", "🥺", "🌙"], ReactionPicker: "ReactionPicker", ReactionBadges: "ReactionBadges" }));
 vi.mock("convex/react", () => ({
   usePaginatedQuery: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
   useMutation: () => runtime.mutations[runtime.mutationIndex++],
@@ -170,7 +171,7 @@ describe("mobile private chat pagination and receipts", () => {
 
   test("chat distinguishes private ownership and uses the active theme surfaces", () => {
     const source = readFileSync(resolve(mobileRoot, "src/features/chat/CoupleChat.tsx"), "utf8");
-    expect(source).toContain('message.isMine ? "YOU" : message.senderName');
+    expect(source).toContain('message.isMine ? "You" : message.senderName');
     expect(source).toContain("backgroundColor: message.isMine ? palette.highlight : palette.surface");
     expect(source).toContain("borderColor: palette.outline");
     expect(source).toContain("KeyboardAvoidingView");

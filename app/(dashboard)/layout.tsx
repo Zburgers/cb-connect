@@ -14,7 +14,9 @@ import { api } from "@/convex/_generated/api";
 import { HEARTBEAT_INTERVAL_MS } from "@/lib/presence.mjs";
 import { usePartnerPresence } from "@/lib/usePartnerPresence";
 import { useCycleFactsCapability } from "@/lib/cycleFactsCapability";
-import { getLocalTimeZone } from "@/lib/utils";
+import { getLocalTimeZone, toLocalDateString } from "@/lib/utils";
+import { resolveShellMood } from "@/lib/dashboardMood";
+import { useInboxUnread } from "@/lib/useInboxUnread";
 
 const navItems = [
   { href: "/dashboard",          label: "Home",     icon: Home    },
@@ -93,12 +95,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [me, router]);
 
-  // Derive current phase from pathname (dashboard page sets data-phase on its wrapper)
-  // The SanctuaryShell defaults to follicular, actual phase is set by page
-  const phase = "follicular";
+  // Home follows the real phase and deepens when both partners are online.
+  // Same query and arguments as the dashboard page, so Convex shares one subscription.
+  const onHome = pathname === "/dashboard";
+  const dashboardData = useQuery(
+    api.queries.dashboard.getDashboardData,
+    isAuthenticated && onHome ? { todayDate: toLocalDateString() } : "skip"
+  );
+  const { phase, intensity } = resolveShellMood({ pathname, data: dashboardData, partnerPresent });
+  const inboxUnread = useInboxUnread(isAuthenticated);
 
   return (
-    <SanctuaryShell phase={phase} intensity="medium" showPresenceGlow={partnerPresent}>
+    <SanctuaryShell phase={phase} intensity={intensity} showPresenceGlow={partnerPresent}>
 
       {/* ── Top bar ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 px-4 py-3 bg-white/70 dark:bg-zinc-950/60 backdrop-blur-2xl border-b border-black/[0.04] dark:border-white/[0.06]">
@@ -159,6 +167,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 href={item.href}
                 className="relative flex flex-col items-center py-2 px-1.5 sm:px-2 no-tap-highlight"
                 aria-current={isActive ? "page" : undefined}
+                aria-label={item.href === "/dashboard/notifications" && inboxUnread ? `${item.label}, unread notices` : undefined}
               >
                 <motion.div
                   whileTap={{ scale: 0.88 }}
@@ -176,6 +185,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     />
                   )}
 
+                  {item.href === "/dashboard/notifications" && inboxUnread && !isActive && (
+                    <span aria-hidden="true" className="absolute right-0.5 top-1 h-2 w-2 rounded-full bg-primary ring-2 ring-[var(--color-glass-2)]" />
+                  )}
                   <Icon
                     className="relative h-5 w-5 transition-colors"
                     style={{ color: isActive ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))" }}

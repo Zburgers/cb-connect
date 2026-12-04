@@ -12,11 +12,15 @@ import { Link } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import { useHostedAuth } from "@clerk/expo/hosted-auth";
 import { mobileColors } from "../theme/tokens";
+import { bloomFonts } from "../theme/typography";
+import { BrandMark } from "../components/BrandMark";
+import { MoodBackground } from "../components/MoodBackground";
 
 export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX.Element {
   const { isLoaded, isSignedIn, signOut } = useAuth();
   const { startHostedAuth } = useHostedAuth();
-  const palette = useColorScheme() === "dark" ? mobileColors.dark : mobileColors.light;
+  const dark = useColorScheme() === "dark";
+  const palette = dark ? mobileColors.dark : mobileColors.light;
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSignIn = mode === "sign-in";
@@ -28,7 +32,7 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX
   if (!isLoaded) {
     return (
       <View
-        style={[styles.container, { backgroundColor: palette.background }]}
+        style={[styles.container, { backgroundColor: palette.background, justifyContent: "center", alignItems: "center" }]}
         accessibilityRole="progressbar"
         accessibilityLabel={`Loading ${action}`}
       >
@@ -69,113 +73,80 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }): React.JSX
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
-      <LinearGradient colors={palette.atmosphere} style={StyleSheet.absoluteFill} />
-      <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>
-        {isSignIn ? "Sign In" : "Create Account"}
-      </Text>
-      <Text style={[styles.subtitle, { color: palette.muted }]}>
-        {isSignIn
-          ? "Sign in to access your CB Connect account"
-          : "Sign up for a new CB Connect account"}
-      </Text>
-
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
+      <MoodBackground phase={null} together dark={dark} background={palette.background} />
+      <View style={styles.markArea}>
+        <BrandMark colors={[palette.phase.menstruation, palette.phase.luteal]} rim={dark ? "rgba(244,236,230,0.55)" : "rgba(27,28,46,0.35)"} />
+      </View>
+      <View style={styles.bottom}>
+        <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>
+          {isSignIn ? "Two people,\none rhythm." : "Start your\nshared rhythm."}
         </Text>
-      ) : null}
+        <Text style={[styles.subtitle, { color: palette.muted }]}>
+          {isSignIn ? "Track privately. Share only what helps." : "Create your CB Connect account. Nothing is shared until you choose."}
+        </Text>
 
-      {isSignedIn ? (
-        <View style={styles.notice}>
-          <Text style={[styles.secondaryText, { color: palette.foreground }]}>You are currently signed in.</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Sign out of current account"
-            style={[styles.button, styles.secondaryButton, { borderColor: palette.border }]}
-            disabled={isSubmitting}
-            onPress={handleSignOut}
-          >
-            <Text style={[styles.secondaryText, { color: palette.foreground }]}>Sign Out</Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={isSignIn ? "Sign in with Clerk" : "Create account with Clerk"}
-        style={[styles.button, { backgroundColor: palette.accent }, isSubmitting && styles.disabled]}
-        disabled={isSubmitting}
-        onPress={handleAuth}
-      >
-        {isSubmitting ? (
-          <ActivityIndicator color={palette.surface} size="small" />
-        ) : (
-          <Text style={[styles.buttonText, { color: palette.surface }]}>
-            {primaryLabel}
+        {error ? (
+          <Text accessibilityRole="alert" style={[styles.error, { backgroundColor: palette.highlight, color: palette.accentInk }]}>
+            {error}
           </Text>
-        )}
-      </Pressable>
+        ) : null}
 
-      <View style={styles.linkRow}>
-        <Text style={[styles.secondaryText, { color: palette.muted }]}>
-          {isSignIn ? "Don't have an account?" : "Already have an account?"}
-        </Text>
+        {isSignedIn ? (
+          <View style={styles.notice}>
+            <Text style={[styles.secondaryText, { color: palette.foreground }]}>You are currently signed in.</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sign out of current account"
+              style={[styles.button, styles.secondaryButton, { borderColor: palette.border }]}
+              disabled={isSubmitting}
+              onPress={handleSignOut}
+            >
+              <Text style={[styles.buttonText, { color: palette.foreground }]}>Sign out</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isSignIn ? "Sign in with Clerk" : "Create account with Clerk"}
+          style={({ pressed }) => [styles.button, styles.glass, { backgroundColor: palette.glass, borderColor: palette.rim, shadowColor: palette.foreground, transform: [{ scale: pressed ? 0.98 : 1 }] }, isSubmitting && styles.disabled]}
+          disabled={isSubmitting}
+          onPress={handleAuth}
+        >
+          <LinearGradient pointerEvents="none" colors={palette.reflection} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {isSubmitting ? (
+            <ActivityIndicator color={palette.foreground} size="small" />
+          ) : (
+            <Text style={[styles.buttonText, { color: palette.foreground }]}>
+              {primaryLabel}
+            </Text>
+          )}
+        </Pressable>
+
         <Link href={isSignIn ? "/(auth)/sign-up" : "/(auth)/sign-in"} asChild>
-          <Pressable accessibilityRole="link">
-            <Text style={[styles.linkText, { color: palette.accent }]}>{isSignIn ? "Create Account" : "Sign In"}</Text>
+          <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.button, styles.secondaryButton, { borderColor: palette.outline }])}>
+            <Text style={[styles.buttonText, { color: palette.foreground }]}>{isSignIn ? "Create an account" : "I already have an account"}</Text>
           </Pressable>
         </Link>
+        <Text style={[styles.fine, { color: palette.faint }]}>🔒 Private by default</Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-    backgroundColor: "#fff",
-  },
-  title: { fontFamily: "serif", fontSize: 34, lineHeight: 42, marginBottom: 8 },
-  subtitle: {
-    fontSize: 15,
-    color: "#666",
-    marginBottom: 24,
-    textAlign: "center",
-  },
-  error: {
-    backgroundColor: "#FEE2E2",
-    color: "#991B1B",
-    borderRadius: 18,
-    padding: 12,
-    marginBottom: 16,
-  },
-  notice: { marginBottom: 16, alignItems: "center" },
-  secondaryText: { fontSize: 14, color: "#374151", marginBottom: 8 },
-  button: {
-    backgroundColor: "#111",
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 8,
-    width: "100%",
-    maxWidth: 320,
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  secondaryButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-  },
+  container: { flex: 1, justifyContent: "flex-end", padding: 24, paddingBottom: 40 },
+  markArea: { position: "absolute", top: "18%", left: 0, right: 0, alignItems: "center" },
+  bottom: { width: "100%", maxWidth: 440, alignSelf: "center", gap: 10 },
+  title: { fontFamily: bloomFonts.display, fontSize: 44, lineHeight: 48 },
+  subtitle: { fontFamily: bloomFonts.regular, fontSize: 16, lineHeight: 23, marginBottom: 16 },
+  error: { borderRadius: 18, padding: 12, overflow: "hidden" },
+  notice: { gap: 8 },
+  secondaryText: { fontFamily: bloomFonts.regular, fontSize: 14 },
+  button: { minHeight: 54, borderRadius: 27, width: "100%", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  glass: { borderWidth: 1, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.12, shadowRadius: 22, elevation: 4 },
+  secondaryButton: { backgroundColor: "transparent", borderWidth: 1 },
   disabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  linkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 8,
-    gap: 6,
-  },
-  linkText: { color: "#2563EB", fontSize: 14, fontWeight: "600" },
+  buttonText: { fontFamily: bloomFonts.semibold, fontSize: 16 },
+  fine: { textAlign: "center", fontSize: 12.5, marginTop: 6 },
 });

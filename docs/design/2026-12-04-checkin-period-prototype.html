@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CB Connect · Check-in + period logging prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+<style>
+  .proto { --serif: 'DM Serif Display', Georgia, serif; --sans: 'DM Sans', system-ui, sans-serif; --ease: cubic-bezier(0.16, 1, 0.3, 1); font-family: var(--sans); }
+  .proto * { box-sizing: border-box; margin: 0; padding: 0; }
+  .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .controls button { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--border, #ccc); background: transparent; color: var(--foreground, #111); font: 500 13px var(--font-sans, system-ui); cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--foreground, #111); color: var(--background, #fff); }
+  .phones { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .label { font: 600 13.5px var(--font-sans, system-ui); color: var(--foreground, #111); text-align: center; }
+  .label small { display: block; font-weight: 400; color: var(--muted-foreground, #777); font-size: 12.5px; margin-top: 2px; max-width: 330px; }
+  .hint { text-align: center; color: var(--muted-foreground, #777); font: 13px/1.5 var(--font-sans, system-ui); margin-top: 14px; }
+
+  .phone { width: 340px; height: 720px; border-radius: 48px; background: #0b0b10; padding: 9px; box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+  .screen {
+    --paper: #FAF5F0; --paper-2: #F3EAE2; --card: #FFFDFB; --rule: #EADFD6;
+    --ink: #1B1C2E; --ink-2: #565769; --ink-3: #8C8D9C;
+    --accent: #B8442F; --accent-soft: #F7E1DA;
+    --men: #D2553F; --fol: #6E8B6A; --ovu: #D99A3E; --lut: #8C76B8;
+    --g-fill: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.05));
+    --g-rim-hi: rgba(255,255,255,.95); --g-rim-lo: rgba(255,255,255,.28);
+    --g-shadow: 0 10px 30px rgba(60, 30, 20, .16), 0 2px 6px rgba(60, 30, 20, .08);
+    position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; background: var(--paper); color: var(--ink);
+  }
+  .atmo { position: absolute; inset: 0 0 auto 0; height: 420px; pointer-events: none; background: radial-gradient(120% 80% at 20% 0%, rgba(210,85,63,.15), transparent 60%), radial-gradient(90% 70% at 100% 20%, rgba(140,118,184,.15), transparent 60%); }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 6px 28px 0; font: 600 13.5px var(--sans); z-index: 5; }
+  .island { width: 96px; height: 28px; border-radius: 15px; background: #0b0b10; }
+  .home-ind { position: absolute; bottom: 7px; left: 50%; width: 120px; height: 4px; margin-left: -60px; border-radius: 2px; background: var(--ink); opacity: .8; z-index: 30; }
+  .scroll { position: absolute; inset: 0; overflow-y: auto; padding: 50px 18px 130px; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .pair { display: flex; align-items: center; }
+  .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 600 12.5px var(--sans); box-shadow: 0 0 0 2px var(--paper); }
+  .av + .av { margin-left: -9px; }
+  .av-a { background: linear-gradient(135deg, #D2553F, #E59A6A); } .av-b { background: linear-gradient(135deg, #5E6FA8, #9A84C6); }
+  .eyebrow { font: 600 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  h1 { font: 400 30px/1.05 var(--serif); margin-top: 5px; }
+  .fade { transition: opacity .25s var(--ease), transform .35s var(--ease); }
+  .fade.out { opacity: 0; transform: translateY(6px) scale(.985); }
+
+  /* ---- period card (variant B) ---- */
+  .pcard { margin-top: 14px; border-radius: 22px; overflow: hidden; }
+  .pcard.quiet { background: var(--card); border: 1px solid var(--rule); padding: 12px 12px 12px 14px; display: flex; align-items: center; gap: 12px; }
+  .pcard .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex-shrink: 0; }
+  .pcard .ic svg { width: 20px; height: 20px; }
+  .pcard .t { flex: 1; font-size: 14px; font-weight: 600; }
+  .pcard .t small { display: block; font-weight: 400; color: var(--ink-2); font-size: 12px; margin-top: 1px; }
+  .pcard.due { position: relative; padding: 16px; color: #fff; background: radial-gradient(90% 120% at 100% 0%, rgba(240, 178, 122, .9), transparent 55%), radial-gradient(80% 100% at 0% 100%, rgba(140, 118, 184, .75), transparent 60%), linear-gradient(135deg, #C94F3A, #9C3B52); box-shadow: 0 12px 30px rgba(184, 68, 47, .28); }
+  .pcard.due .eyebrow { color: rgba(255,255,255,.78); }
+  .pcard.due h2 { font: 400 24px/1.1 var(--serif); margin-top: 4px; }
+  .pcard.ongoing { background: var(--accent-soft); padding: 16px; }
+  .pcard.ongoing h2 { font: 400 24px/1.1 var(--serif); }
+  .pdots { display: flex; gap: 5px; margin-top: 10px; }
+  .pdots i { flex: 1; height: 6px; border-radius: 3px; background: rgba(184, 68, 47, .18); }
+  .pdots i.on { background: var(--men); }
+  .pdots i.est { background: repeating-linear-gradient(135deg, rgba(184,68,47,.35) 0 3px, transparent 3px 6px); }
+  .pbtns { display: flex; gap: 8px; margin-top: 12px; }
+  .pb { flex: 1; height: 42px; border-radius: 21px; border: 0; font: 600 13.5px var(--sans); cursor: pointer; transition: transform .18s var(--ease); }
+  .pb:active { transform: scale(.95); }
+  .pb.glassy { background: rgba(255,255,255,.22); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.3); backdrop-filter: blur(6px); }
+  .pb.solid { background: var(--accent); color: #fff; }
+  .pb.ghost { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1px rgba(184,68,47,.35); }
+  .pb.mini { flex: 0 0 auto; height: 36px; padding: 0 16px; }
+
+  .ringwrap { position: relative; width: 190px; height: 190px; margin: 14px auto 0; }
+  .ringc { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ringc b { font: 400 44px/1 var(--serif); } .ringc span { font-size: 11.5px; color: var(--ink-2); }
+  .note { margin: 8px auto 0; width: max-content; max-width: 100%; padding: 7px 12px; border-radius: 999px; background: var(--accent-soft); font-size: 12px; font-weight: 500; display: flex; gap: 7px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .card { margin-top: 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 22px; padding: 15px; }
+  .card h3 { font: 600 14.5px var(--sans); }
+  .card p { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; line-height: 1.45; }
+  .art { margin-top: 12px; height: 130px; border-radius: 22px; color: #fff; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; background: radial-gradient(70% 80% at 20% 20%, #CFE0C4, transparent 60%), linear-gradient(160deg, #6E8B6A, #2F4A3B); }
+  .art b { font: 400 21px/1.1 var(--serif); } .art span { font-size: 12px; opacity: .9; margin-top: 4px; }
+
+  /* ---- glass ---- */
+  .glass { position: relative; isolation: isolate; background: var(--g-fill); -webkit-backdrop-filter: blur(10px) saturate(200%); backdrop-filter: blur(10px) saturate(200%); box-shadow: var(--g-shadow); }
+  .glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3; background: linear-gradient(150deg, var(--g-rim-hi), var(--g-rim-lo) 38%, var(--g-rim-lo) 62%, var(--g-rim-hi)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; background: radial-gradient(120% 90% at 18% -10%, rgba(255,255,255,.45), transparent 46%); box-shadow: inset 0 1px 1px rgba(255,255,255,.55); opacity: .55; }
+  .dock { position: absolute; left: 14px; right: 14px; bottom: 20px; height: 60px; display: flex; gap: 10px; align-items: center; z-index: 10; }
+  .pill { height: 60px; width: 224px; border-radius: 30px; padding: 5px; transition: width .55s var(--ease); touch-action: none; cursor: pointer; user-select: none; }
+  .dock.mini .pill { width: 60px; }
+  .tabs { position: relative; z-index: 4; display: grid; grid-template-columns: repeat(4, 53.5px); height: 50px; }
+  .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: rgba(27,28,46,.72); font: 600 10px var(--sans); transition: color .3s var(--ease), opacity .3s; }
+  .tab svg { width: 22px; height: 22px; }
+  .tab.on { color: var(--accent); }
+  .dock.mini .tab:not(.on) { opacity: 0; }
+  .lens { position: absolute; z-index: 1; top: 5px; left: 5px; width: 53.5px; height: 50px; border-radius: 25px; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.3), transparent), rgba(184,68,47,.10); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,255,255,.22), 0 4px 14px rgba(0,0,0,.08); will-change: transform; }
+  .fab { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--accent); transition: transform .3s var(--ease); flex-shrink: 0; }
+  .fab:active { transform: scale(.9); }
+  .fab svg { position: relative; z-index: 4; width: 25px; height: 25px; }
+  svg.i, .tab svg, .fab svg, .ic svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---- sheet ---- */
+  .scrim { position: absolute; inset: 0; z-index: 20; background: rgba(10,10,20,0); pointer-events: none; transition: background .4s var(--ease); }
+  .scrim.open { background: rgba(10,10,20,.2); pointer-events: auto; }
+  .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 21; border-radius: 34px; padding: 20px 16px 18px; transform: translateY(115%); transition: transform .6s var(--ease); --g-fill: linear-gradient(180deg, rgba(255,253,251,.78), rgba(255,253,251,.66)); }
+  .sheet.open { transform: none; }
+  .sheet > * { position: relative; z-index: 4; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink-3); opacity: .45; margin: -8px auto 12px; }
+  .sheet h2 { font: 400 24px/1.1 var(--serif); }
+  .sheet .sub { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; }
+  .seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 40px; border-radius: 20px; background: rgba(27,28,46,.06); padding: 3px; margin-bottom: 14px; }
+  .seg .sl { position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: 34px; border-radius: 17px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.1), inset 0 1px 0 rgba(255,255,255,.9); transition: transform .45s var(--ease); }
+  .seg button { position: relative; border: 0; background: none; font: 600 13px var(--sans); color: var(--ink-2); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg button.on { color: var(--ink); }
+  .seg button svg { width: 16px; height: 16px; }
+  .feel { margin-top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .feel button { height: 52px; border-radius: 14px; border: 1px solid rgba(27,28,46,.1); background: rgba(255,255,255,.6); color: var(--ink); font: 600 12.5px var(--sans); cursor: pointer; transition: transform .18s var(--ease); }
+  .feel button:active, .qd button:active, .chip:active { transform: scale(.95); }
+  .feel button.on { box-shadow: inset 0 0 0 1.5px var(--ink); background: #fff; }
+  .chips { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(27,28,46,.1); background: rgba(255,255,255,.6); font: 500 12.5px var(--sans); cursor: pointer; transition: transform .18s var(--ease), background .2s; color: var(--ink); }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .qd { display: flex; gap: 6px; margin-top: 12px; }
+  .qd button { flex: 1; height: 40px; border-radius: 20px; border: 1px solid rgba(27,28,46,.1); background: rgba(255,255,255,.6); font: 600 13px var(--sans); color: var(--ink); cursor: pointer; transition: transform .18s var(--ease); }
+  .qd button.on { background: var(--men); color: #fff; border-color: var(--men); }
+  .cal { margin-top: 10px; }
+  .cal-h { display: flex; align-items: center; justify-content: space-between; font: 600 13.5px var(--sans); padding: 0 4px; }
+  .cal-h button { width: 30px; height: 30px; border-radius: 15px; border: 0; background: rgba(27,28,46,.06); cursor: pointer; color: var(--ink); }
+  .cal-h button:disabled { opacity: .3; cursor: default; }
+  .cal-g { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 6px; row-gap: 2px; text-align: center; }
+  .cal-g .w { font-size: 10.5px; font-weight: 600; color: var(--ink-3); padding-bottom: 3px; }
+  .cal-g .d { height: 33px; display: grid; place-items: center; font-size: 13px; cursor: pointer; position: relative; font-variant-numeric: tabular-nums; }
+  .cal-g .d span { width: 31px; height: 31px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1; transition: background .2s, color .2s; }
+  .cal-g .d.dis { color: var(--ink-3); opacity: .35; cursor: default; }
+  .cal-g .d.logged span { box-shadow: inset 0 0 0 1.5px rgba(210,85,63,.5); }
+  .cal-g .d.today span { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .cal-g .d.in { background: rgba(210,85,63,.16); }
+  .cal-g .d.s { background: linear-gradient(90deg, transparent 50%, rgba(210,85,63,.16) 50%); }
+  .cal-g .d.e { background: linear-gradient(90deg, rgba(210,85,63,.16) 50%, transparent 50%); }
+  .cal-g .d.s.e { background: none; }
+  .cal-g .d.s span, .cal-g .d.e span { background: var(--men); color: #fff; }
+  .go { margin-top: 12px; width: 100%; height: 48px; border: 0; border-radius: 24px; background: var(--accent); color: #fff; font: 600 15px var(--sans); cursor: pointer; transition: transform .18s var(--ease), opacity .2s; }
+  .go:active { transform: scale(.97); }
+  .go:disabled { opacity: .4; }
+  .small { font-size: 12px; color: var(--ink-2); margin-top: 8px; text-align: center; }
+
+  .toast { position: absolute; top: 52px; left: 50%; z-index: 40; transform: translate(-50%, -24px) scale(.9); opacity: 0; pointer-events: none; border-radius: 22px; padding: 10px 16px; font: 600 13px var(--sans); display: flex; gap: 8px; align-items: center; transition: transform .55s var(--ease), opacity .3s var(--ease); white-space: nowrap; --g-fill: linear-gradient(180deg, rgba(255,253,251,.8), rgba(255,253,251,.65)); }
+  .toast > * { position: relative; z-index: 4; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .proto *, .proto *::before, .proto *::after { animation: none !important; transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<div class="proto" id="proto">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></symbol>
+    <symbol id="i-you" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.7 4.3-5.5 7.5-5.5s6.1 1.8 7.5 5.5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 1-.2 1.9-.6 2.8"/><path d="M18 15v6M15 18h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z"/></symbol>
+    <symbol id="i-feel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8M9 10h.01M15 10h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  </svg>
+
+  <div class="controls" id="states">
+    <button data-s="normal">Normal day</button>
+    <button data-s="due" aria-pressed="true">Period due</button>
+    <button data-s="ongoing">On period</button>
+  </div>
+
+  <div class="phones">
+    <div class="col"><div class="label">A · One button, two modes<small>The round button opens Check in or Period. It picks the likely mode for you.</small></div><div class="phone"><div class="screen" data-variant="A"></div></div></div>
+    <div class="col"><div class="label">B · Check-in button + period card<small>The round button only checks in. Period logging is always the first thing on Today.</small></div><div class="phone"><div class="screen" data-variant="B"></div></div></div>
+  </div>
+  <p class="hint">Switch the state above. Tap the period card, the round button, Other day or Add a past period.<br/>On the calendar, tap the first day, then the last day if it is over.</p>
+</div>
+
+<template id="tpl">
+  <div class="atmo"></div>
+  <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+  <div class="glass toast" data-toast><svg class="i" width="16" height="16" style="color:#3E9B5C"><use href="#i-check"/></svg><span data-toast-text></span></div>
+  <div class="scroll">
+    <div class="row"><div class="pair"><div class="av av-a">R</div><div class="av av-b">S</div></div></div>
+    <div class="fade" data-head>
+      <div class="eyebrow" style="margin-top:12px">Friday, 4 December</div>
+      <h1 data-title></h1>
+    </div>
+    <div class="fade" data-pcard></div>
+    <div class="ringwrap fade" data-ringwrap><svg class="ring" width="190" height="190" viewBox="0 0 190 190"></svg><div class="ringc"><b data-day></b><span data-of></span></div></div>
+    <div class="note fade" data-note></div>
+    <div class="card"><h3>Sam sent you a hug</h3><p>12 minutes ago · tap to send one back</p></div>
+    <div class="art"><b>Warm, iron-rich dinner</b><span>Lentils or leafy greens help around your period</span></div>
+    <div class="card"><h3>History</h3><p>Nov 5 to 9 · 5 days · 29-day cycle</p><p>Oct 7 to 11 · 5 days · 28-day cycle</p></div>
+  </div>
+  <div class="dock">
+    <div class="glass pill"><div class="lens"></div><div class="tabs">
+      <div class="tab on"><svg><use href="#i-today"/></svg>Today</div><div class="tab"><svg><use href="#i-cal"/></svg>Cycle</div><div class="tab"><svg><use href="#i-us"/></svg>Us</div><div class="tab"><svg><use href="#i-you"/></svg>You</div>
+    </div></div>
+    <div class="glass fab" role="button"><svg><use data-fab-icon href="#i-heart"/></svg></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="glass sheet"><div class="grab"></div><div data-sheet></div></div>
+  <div class="home-ind"></div>
+</template>
+
+<script>
+(() => {
+  const TODAY = new Date(2026, 11, 4);
+  const DAY = 864e5;
+  const d0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const add = (d, n) => new Date(d.getTime() + n * DAY);
+  const diff = (a, b) => Math.round((d0(a) - d0(b)) / DAY);
+  const same = (a, b) => a && b && diff(a, b) === 0;
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const fmt = (d) => `${W[d.getDay()]} ${d.getDate()} ${M[d.getMonth()]}`;
+  const short = (d) => `${M[d.getMonth()]} ${d.getDate()}`;
+  const range = (a, b) => a.getMonth() === b.getMonth() ? `${M[a.getMonth()]} ${a.getDate()} to ${b.getDate()}` : `${short(a)} to ${short(b)}`;
+  const LOGGED = [[new Date(2026, 10, 5), new Date(2026, 10, 9)], [new Date(2026, 9, 7), new Date(2026, 9, 11)]];
+  const phaseOf = (day) => day <= 5 ? 'period' : day <= 13 ? 'follicular' : day <= 16 ? 'ovulation' : 'luteal';
+  const icon = (id, s = 18) => `<svg class="i" width="${s}" height="${s}"><use href="#${id}"/></svg>`;
+
+  function drawRing(svg, today) {
+    svg.innerHTML = '';
+    const ns = 'http://www.w3.org/2000/svg', c = 95, sw = 13, r = 76, L = 29;
+    const g = document.createElementNS(ns, 'g'); g.setAttribute('transform', `rotate(-90 ${c} ${c})`);
+    const mk = (a) => { const e = document.createElementNS(ns, 'circle'); for (const k in a) e.setAttribute(k, a[k]); g.appendChild(e); return e; };
+    mk({ cx: c, cy: c, r, fill: 'none', stroke: 'var(--rule)', 'stroke-width': sw, opacity: .6 });
+    [[1, 5, '--men'], [6, 13, '--fol'], [14, 16, '--ovu'], [17, 29, '--lut']].forEach(([a, b, col], i) => {
+      const s = mk({ cx: c, cy: c, r, fill: 'none', stroke: `var(${col})`, 'stroke-width': sw, 'stroke-linecap': 'round', pathLength: L, 'stroke-dasharray': `${b - a + 1 - .95} ${L}`, 'stroke-dashoffset': L });
+      s.style.transition = `stroke-dashoffset 800ms cubic-bezier(.16,1,.3,1) ${i * 90}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => s.setAttribute('stroke-dashoffset', -(a - 1 + .3))));
+    });
+    svg.appendChild(g);
+    const ang = ((Math.min(today, 29) - .5) / L) * 2 * Math.PI - Math.PI / 2, m = document.createElementNS(ns, 'circle');
+    Object.entries({ cx: c + r * Math.cos(ang), cy: c + r * Math.sin(ang), r: 10.5, fill: 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 3 }).forEach(([k, v]) => m.setAttribute(k, v));
+    svg.appendChild(m);
+  }
+
+  const phones = [];
+  document.querySelectorAll('[data-variant]').forEach((screen) => {
+    screen.appendChild(document.getElementById('tpl').content.cloneNode(true));
+    const V = screen.dataset.variant;
+    const $ = (s) => screen.querySelector(s);
+    const P = { state: 'due', cycleDay: 27, start: null, lastStart: new Date(2026, 10, 5) };
+
+    // ---------- page ----------
+    function swap(el, html) {
+      el.classList.add('out');
+      setTimeout(() => { if (typeof html === 'function') html(); else el.innerHTML = html; el.classList.remove('out'); }, 180);
+    }
+    function render(animate = true) {
+      const day = P.state === 'ongoing' ? diff(TODAY, P.start) + 1 : P.cycleDay;
+      const ph = phaseOf(day);
+      const title = P.state === 'ongoing' ? `Day ${day} of your <i>period</i>` : `Day ${day}, <i>${ph}</i>`;
+      const note = P.state === 'ongoing'
+        ? `<span class="dot" style="background:var(--men)"></span>Usually 5 days · ends around ${short(add(P.start, 4))}`
+        : P.state === 'due'
+          ? `<span class="dot" style="background:var(--men)"></span>Period likely ${range(add(TODAY, 1), add(TODAY, 5))} · moderate`
+          : `<span class="dot" style="background:var(--men)"></span>Period likely ${range(add(TODAY, 29 - day - 1), add(TODAY, 29 - day + 3))} · moderate`;
+      const apply = () => {
+        $('[data-title]').innerHTML = title;
+        $('[data-day]').textContent = day; $('[data-of]').textContent = 'of ~29 days';
+        $('[data-note]').innerHTML = note;
+        drawRing($('.ring'), day);
+      };
+      if (animate) { ['[data-head]', '[data-ringwrap]', '[data-note]'].forEach((s) => swap($(s), () => {})); setTimeout(apply, 180); } else apply();
+      const card = $('[data-pcard]');
+      const html = V === 'B' ? periodCard(day) : '';
+      if (animate) swap(card, () => { card.innerHTML = html; bindCard(); }); else { card.innerHTML = html; bindCard(); }
+      // A: the round button changes to match what you most likely need
+      $('[data-fab-icon]').setAttribute('href', V === 'A' ? '#i-plus' : '#i-heart');
+    }
+
+    function periodCard(day) {
+      if (P.state === 'due') return `<div class="pcard due"><div class="eyebrow">Expected any day</div><h2>Has your period started?</h2>
+        <div class="pbtns"><button class="pb glassy" data-q="0">Today</button><button class="pb glassy" data-q="1">Yesterday</button><button class="pb glassy" data-other>Other day</button></div></div>`;
+      if (P.state === 'ongoing') {
+        const n = diff(TODAY, P.start) + 1;
+        const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : 'est'}"></i>`).join('');
+        return `<div class="pcard ongoing"><div class="eyebrow" style="color:var(--accent)">Period · started ${fmt(P.start)}</div><h2>Day ${n}</h2><div class="pdots">${dots}</div>
+          <div class="pbtns"><button class="pb solid" data-end>It ended</button><button class="pb ghost" data-edit>Edit start</button></div></div>`;
+      }
+      return `<div class="pcard quiet"><span class="ic">${icon('i-drop', 20)}</span><div class="t">Period<small>Next likely ${range(add(TODAY, 29 - day - 1), add(TODAY, 29 - day + 3))}</small></div><button class="pb solid mini" data-open>Log</button></div>`;
+    }
+    function bindCard() {
+      const card = $('[data-pcard]');
+      card.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => logStart(add(TODAY, -+b.dataset.q)));
+      card.querySelector('[data-other]')?.addEventListener('click', () => openSheet('period'));
+      card.querySelector('[data-open]')?.addEventListener('click', () => openSheet('period'));
+      card.querySelector('[data-end]')?.addEventListener('click', () => openSheet('period'));
+      card.querySelector('[data-edit]')?.addEventListener('click', () => openSheet('period', { edit: true }));
+    }
+
+    // ---------- actions ----------
+    let toastT;
+    function toast(text) {
+      const t = $('[data-toast]'); $('[data-toast-text]').textContent = text;
+      t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2000);
+    }
+    function logStart(d) { P.state = 'ongoing'; P.start = d; closeSheet(); render(); toast(`Period start logged · ${fmt(d)}`); }
+    function logEnd(d) { P.state = 'normal'; P.cycleDay = diff(TODAY, P.start) + 1; P.lastStart = P.start; closeSheet(); render(); toast(`Period logged · ${range(P.start, d)}`); }
+    function logPast(a, b) { closeSheet(); toast(`Added past period · ${range(a, b)}`); LOGGED.push([a, b]); }
+
+    // ---------- sheet ----------
+    const sheet = $('.sheet'), scrim = $('.scrim'), body = $('[data-sheet]');
+    function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('open'); }
+    scrim.onclick = closeSheet;
+
+    function openSheet(mode, opts = {}) {
+      body.innerHTML = (V === 'A' ? `<div class="seg"><span class="sl"></span><button data-m="checkin">${icon('i-feel', 16)}Check in</button><button data-m="period">${icon('i-drop', 16)}Period</button></div>` : '') + `<div data-pane></div>`;
+      if (V === 'A') body.querySelectorAll('.seg button').forEach((b) => b.onclick = () => setMode(b.dataset.m, opts));
+      setMode(mode, opts);
+      sheet.classList.add('open'); scrim.classList.add('open');
+    }
+    function setMode(mode, opts) {
+      if (V === 'A') {
+        body.querySelector('.sl').style.transform = mode === 'period' ? 'translateX(100%)' : 'none';
+        body.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
+      }
+      const pane = body.querySelector('[data-pane]');
+      if (mode === 'checkin') return checkinPane(pane);
+      if (P.state === 'ongoing' && !opts.edit && !opts.past) return endPane(pane);
+      return startPane(pane, opts);
+    }
+
+    function checkinPane(pane) {
+      pane.innerHTML = `<h2>How does today feel?</h2><p class="sub">One tap is enough. Sam sees this only if you share pain.</p>
+        <div class="feel"><button>Clear</button><button class="on">Tender</button><button>Heavy</button><button>Rough</button></div>
+        <div class="chips"><span class="chip">Cramps</span><span class="chip on">Low energy</span><span class="chip">Back ache</span><span class="chip">Head pressure</span></div>
+        ${V === 'B' && P.state !== 'ongoing' ? `<div class="chips"><span class="chip" data-pstart style="border-color:rgba(210,85,63,.45);color:var(--accent)">${icon('i-drop', 14)}&nbsp;My period started today</span></div>` : ''}
+        <button class="go" data-save>Save check-in</button>`;
+      pane.querySelectorAll('.feel button').forEach((b, _, all) => b.onclick = () => all.forEach((x) => x.classList.toggle('on', x === b)));
+      pane.querySelectorAll('.chip').forEach((c) => c.onclick = () => c.classList.toggle('on'));
+      pane.querySelector('[data-save]').onclick = () => {
+        const started = pane.querySelector('[data-pstart]')?.classList.contains('on');
+        if (started) { logStart(TODAY); setTimeout(() => toast('Check-in saved · period started today'), 50); }
+        else { closeSheet(); toast('Check-in saved'); }
+      };
+    }
+
+    function startPane(pane, opts) {
+      const editing = opts.edit;
+      let s = editing ? P.start : null, e = null, past = !!opts.past, month = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+      pane.innerHTML = `<h2>${editing ? 'Change start day' : 'When did it start?'}</h2>
+        <p class="sub">${editing ? 'Pick the day your period started.' : 'Tap the first day. If it is already over, tap the last day too.'}</p>
+        ${editing ? '' : `<div class="qd"><button data-q="0">Today</button><button data-q="1">Yesterday</button><button data-q="2">${W[add(TODAY, -2).getDay()]}</button></div>`}
+        <div class="cal"></div><button class="go" data-save disabled>Pick a day</button>`;
+      const cal = pane.querySelector('.cal'), save = pane.querySelector('[data-save]');
+      const update = () => {
+        renderCal(cal, month, (m) => { month = m; update(); }, { s, e, onPick: pick });
+        pane.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('on', !e && same(s, add(TODAY, -+b.dataset.q))));
+        const hit = s && !editing && LOGGED.find(([a, b]) => diff(e || s, a) >= 0 && diff(b, s) >= 0);
+        save.disabled = !s || !!hit;
+        save.textContent = !s ? 'Pick a day' : hit ? `Overlaps your ${range(hit[0], hit[1])} period` : editing ? `Move start to ${fmt(s)}` : e ? `Add period · ${range(s, e)}` : `Log period start · ${fmt(s)}`;
+      };
+      function pick(d) {
+        if (editing) { s = d; return update(); }
+        if (!s || e || diff(d, s) < 0) { s = d; e = null; } else if (same(d, s)) { s = null; } else { e = d; }
+        update();
+      }
+      pane.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { s = add(TODAY, -+b.dataset.q); e = null; month = new Date(s.getFullYear(), s.getMonth(), 1); update(); });
+      save.onclick = () => {
+        if (editing) { P.start = s; closeSheet(); render(); toast(`Start moved to ${fmt(s)}`); return; }
+        if (e) logPast(s, e); else logStart(s);
+      };
+      update();
+    }
+
+    function endPane(pane) {
+      let e = null, month = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+      pane.innerHTML = `<h2>When did it end?</h2><p class="sub">Started ${fmt(P.start)}. Pick the last day you bled.</p>
+        <div class="qd"><button data-q="0">Today</button><button data-q="1">Yesterday</button></div>
+        <div class="cal"></div><button class="go" data-save disabled>Pick a day</button>
+        <p class="small"><a href="#" data-past style="color:var(--accent);font-weight:600;text-decoration:none">Add a past period instead</a></p>`;
+      const cal = pane.querySelector('.cal'), save = pane.querySelector('[data-save]');
+      const update = () => {
+        renderCal(cal, month, (m) => { month = m; update(); }, { s: P.start, e, min: P.start, onPick: (d) => { e = d; update(); } });
+        pane.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('on', same(e, add(TODAY, -+b.dataset.q))));
+        save.disabled = !e; save.textContent = e ? `Period ${range(P.start, e)}` : 'Pick a day';
+      };
+      pane.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { const d = add(TODAY, -+b.dataset.q); if (diff(d, P.start) >= 0) { e = d; update(); } });
+      pane.querySelector('[data-past]').onclick = (ev) => { ev.preventDefault(); startPane(pane, { past: true }); };
+      save.onclick = () => logEnd(e);
+      update();
+    }
+
+    function renderCal(el, month, setMonth, { s, e, min, onPick }) {
+      const y = month.getFullYear(), m = month.getMonth();
+      const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+      const canNext = new Date(y, m + 1, 1) <= TODAY;
+      let html = `<div class="cal-h"><button data-prev aria-label="Previous month">‹</button><span>${['January','February','March','April','May','June','July','August','September','October','November','December'][m]} ${y}</span><button data-next aria-label="Next month" ${canNext ? '' : 'disabled'}>›</button></div><div class="cal-g">`;
+      html += ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w) => `<div class="w">${w}</div>`).join('');
+      html += '<div></div>'.repeat(lead);
+      for (let i = 1; i <= days; i++) {
+        const d = new Date(y, m, i);
+        const dis = diff(d, TODAY) > 0 || (min && diff(d, min) < 0);
+        const logged = LOGGED.some(([a, b]) => diff(d, a) >= 0 && diff(b, d) >= 0);
+        let cls = 'd' + (dis ? ' dis' : '') + (same(d, TODAY) ? ' today' : '') + (logged ? ' logged' : '');
+        if (s && same(d, s)) cls += ' s' + (!e ? ' e' : '');
+        if (e && same(d, e)) cls += ' e';
+        if (s && e && diff(d, s) > 0 && diff(e, d) > 0) cls += ' in';
+        html += `<div class="${cls}" data-d="${i}"><span>${i}</span></div>`;
+      }
+      el.innerHTML = html + '</div>';
+      el.querySelector('[data-prev]').onclick = () => setMonth(new Date(y, m - 1, 1));
+      el.querySelector('[data-next]').onclick = () => canNext && setMonth(new Date(y, m + 1, 1));
+      el.querySelectorAll('.d:not(.dis)').forEach((c) => c.onclick = () => onPick(new Date(y, m, +c.dataset.d)));
+    }
+
+    // ---------- round button ----------
+    $('.fab').onclick = () => openSheet(V === 'A' && P.state !== 'normal' ? 'period' : 'checkin');
+
+    // ---------- dock lens (spring + stretch, drag across) ----------
+    const pill = $('.pill'), lens = $('.lens'), tabs = [...screen.querySelectorAll('.tab')], TW = 53.5;
+    let x = 0, v = 0, tx = 0, sx = 1, sy = 1, press = 0, pressT = 0, drag = false, last = performance.now(), active = 0;
+    (function frame(now) {
+      const dt = Math.min(32, now - last) / 1000; last = now;
+      const k = drag ? 900 : 520, dd = drag ? 48 : 34; v += (k * (tx - x) - dd * v) * dt; x += v * dt;
+      const st = Math.min(Math.abs(v) / 1400, .42);
+      sx += (1 + st + press * .12 - sx) * Math.min(1, dt * 22); sy += (1 - st * .38 + press * .12 - sy) * Math.min(1, dt * 22);
+      press += (pressT - press) * Math.min(1, dt * 16);
+      lens.style.transform = `translateX(${x}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      requestAnimationFrame(frame);
+    })(last);
+    const posX = (e) => Math.max(0, Math.min(3 * TW, e.clientX - pill.getBoundingClientRect().left - 5 - TW / 2));
+    pill.addEventListener('pointerdown', (e) => { drag = true; pressT = 1; pill.setPointerCapture(e.pointerId); tx = posX(e); });
+    pill.addEventListener('pointermove', (e) => { if (drag) tx = posX(e); });
+    const up = (e) => { if (!drag) return; drag = false; pressT = 0; active = Math.round(posX(e) / TW); tx = active * TW; tabs.forEach((t, i) => t.classList.toggle('on', i === active)); };
+    pill.addEventListener('pointerup', up); pill.addEventListener('pointercancel', up);
+
+    phones.push({ set(state) {
+      P.state = state;
+      if (state === 'normal') P.cycleDay = 19;
+      if (state === 'due') P.cycleDay = 27;
+      if (state === 'ongoing') P.start = add(TODAY, -1);
+      closeSheet(); render();
+    } });
+    render(false);
+  });
+
+  document.querySelectorAll('#states button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('#states button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    phones.forEach((p) => p.set(b.dataset.s));
+  });
+})();
+</script>
+</body>
+</html>

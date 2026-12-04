@@ -1,6 +1,12 @@
 import { useContext } from "react";
 import { useQuery } from "convex/react";
-import { KeyboardAvoidingView, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Link } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { phaseFromDashboard } from "../../components/moodModel";
+import { initialOf, partnerDisplayName } from "../../features/home/TodayHeader";
+import { usePartnerPresent } from "../../features/home/usePartnerPresent";
+import { bloomFonts } from "../../theme/typography";
 import { AccessContext } from "../../navigation/accessContext";
 import { api } from "../../convex/api";
 import { CoupleChat } from "../../features/chat/CoupleChat";
@@ -12,6 +18,9 @@ export default function ChatRoute(): React.JSX.Element {
   const guard = useQuery(api.queries.mobileAccess.getGuardState, activeRole ? {} : "skip");
   const couple = useQuery(api.queries.couples.getCoupleStatus, activeRole ? {} : "skip");
   const dark = useColorScheme() === "dark";
+  const together = usePartnerPresent(activeRole);
+  const dashboard = useQuery(api.queries.dashboard.getDashboardData, activeRole ? {} : "skip");
+  const phase = phaseFromDashboard(dashboard);
   const palette = dark ? mobileColors.dark : mobileColors.light;
 
   if (!activeRole || !guard || !couple) {
@@ -33,18 +42,29 @@ export default function ChatRoute(): React.JSX.Element {
     </View>;
   }
 
+  const name = partnerDisplayName(couple.partner) ?? "Your partner";
   return (
     <KeyboardAvoidingView behavior="height" style={styles.container}>
-      <View style={[styles.header, { borderColor: palette.border, backgroundColor: palette.glass }]}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>
-          {couple.partner?.displayName ?? "Your partner"}
-        </Text>
-        <Text style={{ color: palette.muted }}>Connected · Private couple chat</Text>
+      <View style={[styles.header, { borderColor: palette.rim, backgroundColor: palette.glass, shadowColor: palette.foreground }]}>
+        <View style={[styles.avatar, { backgroundColor: palette.phase.luteal, borderColor: together ? palette.online : palette.background }]}>
+          <Text style={styles.initial}>{initialOf(name)}</Text>
+        </View>
+        <View style={styles.who}>
+          <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>{name}</Text>
+          <Text style={{ color: palette.muted, fontSize: 12.5 }}>{together ? "● Here now · private chat" : "Private couple chat"}</Text>
+        </View>
+        <Link href="/(app)/partner" asChild>
+          <Pressable accessibilityRole="button" accessibilityLabel="Partner connection and sharing" style={StyleSheet.flatten([styles.chip, { backgroundColor: palette.dockSelection }])}>
+            <Ionicons name="eye-outline" size={15} color={palette.accent} />
+            <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: "600" }}>Sharing</Text>
+          </Pressable>
+        </Link>
       </View>
       <CoupleChat
         key={couple.relationshipGeneration}
         relationshipGeneration={couple.relationshipGeneration}
         dark={dark}
+        phase={phase}
       />
     </KeyboardAvoidingView>
   );
@@ -53,6 +73,10 @@ export default function ChatRoute(): React.JSX.Element {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   unavailable: { flex: 1, justifyContent: "center", padding: 24 },
-  header: { paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
-  heading: { fontSize: 20, fontWeight: "700" },
+  header: { marginHorizontal: 16, marginTop: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 24, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 10, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 3 },
+  heading: { fontFamily: bloomFonts.display, fontSize: 21, lineHeight: 26 },
+  who: { flex: 1 },
+  avatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  initial: { color: "#FFFFFF", fontFamily: bloomFonts.semibold, fontSize: 15 },
+  chip: { minHeight: 36, borderRadius: 18, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 5 },
 });

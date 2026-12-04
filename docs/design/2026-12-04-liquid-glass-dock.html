@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CB Connect · Liquid glass dock prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+<style>
+  .proto {
+    --serif: 'DM Serif Display', Georgia, serif;
+    --sans: 'DM Sans', system-ui, sans-serif;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--sans);
+  }
+  .proto * { box-sizing: border-box; margin: 0; padding: 0; }
+  .phones { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+  .phone { width: 340px; height: 720px; border-radius: 48px; background: #0b0b10; padding: 9px; box-shadow: 0 24px 60px rgba(0,0,0,.28); flex-shrink: 0; }
+  .screen {
+    --paper: #FAF5F0; --paper-2: #F3EAE2; --card: #FFFDFB; --rule: #EADFD6;
+    --ink: #1B1C2E; --ink-2: #565769; --ink-3: #8C8D9C;
+    --accent: #B8442F; --accent-soft: #F7E1DA;
+    --men: #D2553F; --fol: #6E8B6A; --ovu: #D99A3E; --lut: #8C76B8; --sage-soft: #E3ECDF;
+    /* glass, light */
+    --g-fill: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.05));
+    --g-rim-hi: rgba(255,255,255,.95); --g-rim-lo: rgba(255,255,255,.28);
+    --g-shadow: 0 10px 30px rgba(60, 30, 20, .16), 0 2px 6px rgba(60, 30, 20, .08);
+    --g-sat: 200%; --g-bright: 1.02;
+    --lens: rgba(255,255,255,.3); --lens-tint: rgba(184, 68, 47, .10);
+    --tab: rgba(27, 28, 46, .72); --tab-on: #B8442F;
+    position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden;
+    background: var(--paper); color: var(--ink);
+  }
+  .screen.dark {
+    --paper: #12131F; --paper-2: #191A29; --card: #1E1F2F; --rule: #2D2E40;
+    --ink: #F4ECE6; --ink-2: #BDB4B2; --ink-3: #85808A;
+    --accent: #FF9F8C; --accent-soft: #3A2830; --sage-soft: #223027;
+    --g-fill: linear-gradient(180deg, rgba(60, 62, 84, .38), rgba(30, 31, 47, .28));
+    --g-rim-hi: rgba(255,255,255,.42); --g-rim-lo: rgba(255,255,255,.08);
+    --g-shadow: 0 10px 30px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3);
+    --g-sat: 160%; --g-bright: 1.12;
+    --lens: rgba(255,255,255,.12); --lens-tint: rgba(255, 159, 140, .12);
+    --tab: rgba(244, 236, 230, .72); --tab-on: #FF9F8C;
+  }
+  .scroll { position: absolute; inset: 0; overflow-y: auto; padding: 50px 18px 130px; scrollbar-width: none; overscroll-behavior: contain; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .atmo { position: absolute; inset: 0 0 auto 0; height: 420px; pointer-events: none; background: radial-gradient(120% 80% at 20% 0%, rgba(210,85,63,.16), transparent 60%), radial-gradient(90% 70% at 100% 20%, rgba(140,118,184,.16), transparent 60%); }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 6px 28px 0; font: 600 13.5px var(--sans); z-index: 5; color: var(--ink); }
+  .island { width: 96px; height: 28px; border-radius: 15px; background: #0b0b10; }
+  .home-ind { position: absolute; bottom: 7px; left: 50%; width: 120px; height: 4px; margin-left: -60px; border-radius: 2px; background: var(--ink); opacity: .8; z-index: 6; }
+
+  /* content */
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .pair { display: flex; align-items: center; }
+  .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 600 13px var(--sans); box-shadow: 0 0 0 2px var(--paper); }
+  .av + .av { margin-left: -9px; }
+  .av-a { background: linear-gradient(135deg, #D2553F, #E59A6A); } .av-b { background: linear-gradient(135deg, #5E6FA8, #9A84C6); }
+  .live { width: 9px; height: 9px; border-radius: 50%; background: #3E9B5C; margin-left: 6px; position: relative; }
+  .live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #3E9B5C; animation: ping 2.4s var(--ease) infinite; }
+  @keyframes ping { 0% { transform: scale(1); opacity: .5 } 70%, 100% { transform: scale(2.6); opacity: 0 } }
+  .eyebrow { font: 600 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: 31px; line-height: 1.05; margin-top: 6px; }
+  .ringwrap { position: relative; width: 220px; height: 220px; margin: 12px auto 0; }
+  .ringc { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ringc b { font: 400 50px/1 var(--serif); } .ringc span { font-size: 12px; color: var(--ink-2); }
+  .note { margin: 8px auto 0; width: max-content; padding: 7px 12px; border-radius: 999px; background: var(--accent-soft); font-size: 12px; font-weight: 500; display: flex; gap: 7px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .card { margin-top: 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 22px; padding: 15px; }
+  .card h3 { font: 600 14.5px var(--sans); }
+  .card p { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; line-height: 1.45; }
+  .feel { margin-top: 11px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .feel button { height: 54px; border-radius: 14px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: 600 12px var(--sans); cursor: pointer; transition: transform .2s var(--ease); }
+  .feel button:active { transform: scale(.95); }
+  .feel button.on { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--card); }
+  .art { margin-top: 12px; height: 150px; border-radius: 22px; position: relative; overflow: hidden; color: #fff; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .art b { font: 400 22px/1.1 var(--serif); } .art span { font-size: 12px; opacity: .9; margin-top: 4px; }
+  .art.a { background: radial-gradient(80% 90% at 80% 10%, #F0B27A, transparent 60%), radial-gradient(90% 90% at 10% 100%, #8C76B8, transparent 65%), linear-gradient(135deg, #D2553F, #6E4A8C); }
+  .art.b { background: radial-gradient(70% 80% at 20% 20%, #CFE0C4, transparent 60%), linear-gradient(160deg, #6E8B6A, #2F4A3B); }
+  .chips { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); display: inline-flex; align-items: center; font: 500 12.5px var(--sans); }
+  .days { margin-top: 10px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .day { height: 54px; border-radius: 12px; background: var(--paper-2); display: grid; place-content: center; text-align: center; font-size: 11px; color: var(--ink-3); }
+  .day b { display: block; font: 600 14px var(--sans); color: var(--ink); }
+  .day.p { background: repeating-linear-gradient(135deg, var(--accent-soft) 0 4px, transparent 4px 8px); }
+
+  /* ---------------- LIQUID GLASS ---------------- */
+  .glass {
+    position: relative; isolation: isolate;
+    background: var(--g-fill);
+    -webkit-backdrop-filter: blur(9px) saturate(var(--g-sat)) brightness(var(--g-bright));
+    backdrop-filter: blur(9px) saturate(var(--g-sat)) brightness(var(--g-bright));
+    box-shadow: var(--g-shadow);
+  }
+  .refract .glass.pill { backdrop-filter: url(#lg-pill) blur(5px) saturate(var(--g-sat)) brightness(var(--g-bright)); }
+  .refract .glass.fab { backdrop-filter: url(#lg-fab) blur(5px) saturate(var(--g-sat)) brightness(var(--g-bright)); }
+  .refract .dock.mini .glass.pill { backdrop-filter: blur(9px) saturate(var(--g-sat)) brightness(var(--g-bright)); }
+  /* gradient rim: bright top-left, faint bottom-right */
+  .glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3;
+    background: linear-gradient(150deg, var(--g-rim-hi), var(--g-rim-lo) 38%, var(--g-rim-lo) 62%, var(--g-rim-hi));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  /* specular sheen + inner light */
+  .glass::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+    background: radial-gradient(120% 90% at 18% -10%, rgba(255,255,255,.45), transparent 46%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -6px 12px rgba(255,255,255,.06);
+    opacity: .55;
+  }
+  .dark .glass::after { opacity: .35; }
+
+  .dock { position: absolute; left: 14px; right: 14px; bottom: 20px; height: 60px; display: flex; gap: 10px; align-items: center; z-index: 10; }
+  .pill { height: 60px; width: 224px; border-radius: 30px; padding: 5px; transition: width .55s var(--ease); touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .dock.mini .pill { width: 60px; }
+  .tabs { position: relative; z-index: 4; display: grid; grid-template-columns: repeat(4, 53.5px); height: 50px; transition: transform .55s var(--ease); }
+  .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--tab); font: 600 10px var(--sans); transition: color .3s var(--ease), opacity .3s var(--ease); }
+  .tab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .35s var(--ease); }
+  .tab.on { color: var(--tab-on); }
+  .tab.on svg { transform: scale(1.06); }
+  .dock.mini .tab:not(.on) { opacity: 0; }
+  .lens {
+    position: absolute; z-index: 1; top: 5px; left: 5px; width: 53.5px; height: 50px; border-radius: 25px; pointer-events: none;
+    background: linear-gradient(180deg, var(--lens), transparent), var(--lens-tint);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,255,255,.22), 0 4px 14px rgba(0,0,0,.08);
+    transform-origin: center; will-change: transform;
+  }
+  .dark .lens { box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.08), 0 4px 14px rgba(0,0,0,.25); }
+  .fab { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--tab-on); transition: transform .5s var(--ease), opacity .35s var(--ease); flex-shrink: 0; }
+  .fab:active { transform: scale(.9); }
+  .fab.hide { transform: scale(.4); opacity: 0; pointer-events: none; }
+  .fab svg { position: relative; z-index: 4; width: 25px; height: 25px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: transform .45s var(--ease), opacity .2s; }
+  .fab svg.swap { transform: rotate(-90deg) scale(.4); opacity: 0; }
+
+  /* glass sheet */
+  .scrim { position: absolute; inset: 0; z-index: 20; background: rgba(10, 10, 20, .0); pointer-events: none; transition: background .4s var(--ease); }
+  .scrim.open { background: rgba(10, 10, 20, .18); pointer-events: auto; }
+  .sheet { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 21; border-radius: 34px; padding: 22px 18px 20px; transform: translateY(115%); transition: transform .6s var(--ease); }
+  .sheet.open { transform: none; }
+  .sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink-3); opacity: .5; margin: -10px auto 12px; position: relative; z-index: 4; }
+  .sheet > *:not(.grab) { position: relative; z-index: 4; }
+  .sheet h2 { font: 400 25px/1.1 var(--serif); }
+  .sheet p { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+  .sheet .feel button { background: rgba(255,255,255,.35); border-color: rgba(255,255,255,.5); }
+  .dark .sheet .feel button { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
+  .sheet .go { margin-top: 14px; width: 100%; height: 48px; border: 0; border-radius: 24px; background: var(--accent); color: #fff; font: 600 15px var(--sans); cursor: pointer; }
+  .dark .sheet .go { color: #1B1C2E; }
+  .sheet .field { margin-top: 12px; height: 46px; border-radius: 23px; background: rgba(255,255,255,.35); border: 1px solid rgba(255,255,255,.5); display: flex; align-items: center; padding: 0 16px; font-size: 14px; color: var(--ink-2); }
+  .dark .sheet .field { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
+
+  /* controls + notes (sit on the host background) */
+  .controls { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .controls button { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--border, #ccc); background: transparent; color: var(--foreground, #111); font: 500 13px var(--font-sans, system-ui); cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--foreground, #111); color: var(--background, #fff); }
+  .hint { text-align: center; color: var(--muted-foreground, #777); font: 13px/1.5 var(--font-sans, system-ui); margin-top: 14px; }
+  @media (prefers-reduced-motion: reduce) { .proto *, .proto *::before, .proto *::after { animation: none !important; transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<div class="proto refract" id="proto">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs id="filters"></defs>
+    <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></symbol>
+    <symbol id="i-you" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.7 4.3-5.5 7.5-5.5s6.1 1.8 7.5 5.5"/></symbol>
+    <symbol id="i-checkin" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 1-.2 1.9-.6 2.8"/><path d="M18 15v6M15 18h6"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z"/><path d="M12 11v6M9 14h6"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></symbol>
+  </svg>
+
+  <div class="controls">
+    <button id="t-refract" aria-pressed="true">Edge refraction</button>
+    <button id="t-slow" aria-pressed="false">Slow motion</button>
+  </div>
+
+  <div class="phones">
+    <div class="phone"><div class="screen" data-phone></div></div>
+    <div class="phone"><div class="screen dark" data-phone></div></div>
+  </div>
+  <p class="hint">Tap a tab, or press and drag across the bar. Scroll down to shrink it, scroll up to bring it back.<br/>The round button changes with the tab: check in, log a period, or message.</p>
+</div>
+
+<template id="tpl">
+  <div class="atmo"></div>
+  <div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>
+  <div class="scroll">
+    <div class="row">
+      <div class="pair"><div class="av av-a">R</div><div class="av av-b">S</div><span class="live"></span></div>
+    </div>
+    <div class="eyebrow" style="margin-top:12px" data-eyebrow>Thursday, 4 December</div>
+    <h1 data-title>Day 19, <i>luteal</i></h1>
+    <div class="ringwrap"><svg class="ring" width="220" height="220" viewBox="0 0 220 220"></svg><div class="ringc"><b>19</b><span>of ~29 days</span></div></div>
+    <div class="note"><span class="dot" style="background:var(--men)"></span>Period likely Dec 13 to 17 · moderate</div>
+    <div class="art a"><b>Slow evenings help this week</b><span>Luteal phase · energy often dips</span></div>
+    <div class="card"><h3>Sam sent you a hug</h3><p>12 minutes ago · tap to send one back</p>
+      <div class="chips"><span class="chip">Thinking of you</span><span class="chip">Hug</span><span class="chip">Tea?</span><span class="chip">Rest well</span></div></div>
+    <div class="card"><h3>Next seven days</h3>
+      <div class="days"><div class="day">Th<b>4</b></div><div class="day">Fr<b>5</b></div><div class="day">Sa<b>6</b></div><div class="day">Su<b>7</b></div><div class="day">Mo<b>8</b></div><div class="day">Tu<b>9</b></div><div class="day">We<b>10</b></div></div></div>
+    <div class="art b"><b>Warm, iron-rich dinner</b><span>Lentils or leafy greens as your period gets closer</span></div>
+    <div class="card"><h3>History</h3><p>Nov 16 to 20 · 5 days · 29-day cycle</p><p>Oct 18 to 22 · 5 days · 28-day cycle</p></div>
+  </div>
+  <div class="dock">
+    <div class="glass pill">
+      <div class="lens"></div>
+      <div class="tabs">
+        <div class="tab on"><svg><use href="#i-today"/></svg>Today</div>
+        <div class="tab"><svg><use href="#i-cal"/></svg>Cycle</div>
+        <div class="tab"><svg><use href="#i-us"/></svg>Us</div>
+        <div class="tab"><svg><use href="#i-you"/></svg>You</div>
+      </div>
+    </div>
+    <div class="glass fab" role="button" aria-label="Check in"><svg><use href="#i-checkin"/></svg></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="glass sheet">
+    <div class="grab"></div>
+    <div data-sheet></div>
+  </div>
+  <div class="home-ind"></div>
+</template>
+
+<script>
+(() => {
+  const proto = document.getElementById('proto');
+  let slow = 1;
+
+  // ---- SVG edge-refraction maps (Chromium only; Safari/Firefox fall back to blur) ----
+  function edgeMap(w, h, edge) {
+    const ex = (edge / w * 100).toFixed(2), ey = (edge / h * 100).toFixed(2);
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><defs>
+      <linearGradient id='x' x1='0' x2='1' y1='0' y2='0'><stop offset='0' stop-color='rgb(255,0,0)'/><stop offset='${ex}%' stop-color='rgb(128,0,0)'/><stop offset='${100 - ex}%' stop-color='rgb(128,0,0)'/><stop offset='1' stop-color='rgb(0,0,0)'/></linearGradient>
+      <linearGradient id='y' x1='0' x2='0' y1='0' y2='1'><stop offset='0' stop-color='rgb(0,255,0)'/><stop offset='${ey}%' stop-color='rgb(0,128,0)'/><stop offset='${100 - ey}%' stop-color='rgb(0,128,0)'/><stop offset='1' stop-color='rgb(0,0,0)'/></linearGradient></defs>
+      <rect width='${w}' height='${h}' fill='url(#x)'/><rect width='${w}' height='${h}' fill='url(#y)' style='mix-blend-mode:screen'/></svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+  function addFilter(id, w, h, edge, scale) {
+    document.getElementById('filters').insertAdjacentHTML('beforeend',
+      `<filter id='${id}' x='0' y='0' width='${w}' height='${h}' filterUnits='userSpaceOnUse' color-interpolation-filters='sRGB'>
+        <feImage href="${edgeMap(w, h, edge)}" x='0' y='0' width='${w}' height='${h}' result='map'/>
+        <feGaussianBlur in='map' stdDeviation='2' result='soft'/>
+        <feDisplacementMap in='SourceGraphic' in2='soft' scale='${scale}' xChannelSelector='R' yChannelSelector='G'/>
+      </filter>`);
+  }
+  addFilter('lg-pill', 224, 60, 18, 26);
+  addFilter('lg-fab', 60, 60, 18, 24);
+  addFilter('lg-sheet', 302, 260, 22, 28);
+
+  // ---- ring ----
+  function ring(svg) {
+    const ns = 'http://www.w3.org/2000/svg', c = 110, sw = 15, r = 88, L = 29;
+    const g = document.createElementNS(ns, 'g'); g.setAttribute('transform', `rotate(-90 ${c} ${c})`);
+    const mk = (attrs) => { const e = document.createElementNS(ns, 'circle'); for (const k in attrs) e.setAttribute(k, attrs[k]); g.appendChild(e); return e; };
+    mk({ cx: c, cy: c, r, fill: 'none', stroke: 'var(--rule)', 'stroke-width': sw, opacity: .6 });
+    [[1, 5, '--men'], [6, 13, '--fol'], [14, 16, '--ovu'], [17, 29, '--lut']].forEach(([a, b, col], i) => {
+      const s = mk({ cx: c, cy: c, r, fill: 'none', stroke: `var(${col})`, 'stroke-width': sw, 'stroke-linecap': 'round', pathLength: L, 'stroke-dasharray': `${b - a + 1 - .95} ${L}`, 'stroke-dashoffset': L });
+      s.style.transition = `stroke-dashoffset 900ms cubic-bezier(.16,1,.3,1) ${i * 110}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => s.setAttribute('stroke-dashoffset', -(a - 1 + .3))));
+    });
+    svg.appendChild(g);
+    const ang = (18.5 / L) * 2 * Math.PI - Math.PI / 2, m = document.createElementNS(ns, 'circle');
+    Object.entries({ cx: c + r * Math.cos(ang), cy: c + r * Math.sin(ang), r: 12, fill: 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 3 }).forEach(([k, v]) => m.setAttribute(k, v));
+    svg.appendChild(m);
+  }
+
+  const SHEETS = [
+    `<h2>How does today feel?</h2><p>One tap is enough. Sam sees this only if you share pain.</p><div class="feel"><button>Clear</button><button class="on">Tender</button><button>Heavy</button><button>Rough</button></div><button class="go">Save check-in</button>`,
+    `<h2>Log period start</h2><p>Pick the day it started. You can edit it later.</p><div class="field">Today, Thursday 4 December</div><button class="go">Log period</button>`,
+    `<h2>Message Sam</h2><p>Private between the two of you.</p><div class="field">Write something kind…</div><button class="go">Send</button>`,
+  ];
+  const FAB = [['i-checkin', 'Check in'], ['i-drop', 'Log period'], ['i-chat', 'Message Sam'], null];
+  const TITLES = [['Thursday, 4 December', 'Day 19, <i>luteal</i>'], ['December', 'Your <i>cycle</i>'], ['Riya &amp; Sam', 'Together, <i>gently</i>'], ['Settings', 'You']];
+
+  document.querySelectorAll('[data-phone]').forEach((screen) => {
+    screen.appendChild(document.getElementById('tpl').content.cloneNode(true));
+    ring(screen.querySelector('.ring'));
+    const pill = screen.querySelector('.pill'), lens = screen.querySelector('.lens'), tabs = [...screen.querySelectorAll('.tab')];
+    const dock = screen.querySelector('.dock'), fab = screen.querySelector('.fab'), fabIcon = fab.querySelector('svg');
+    const scroll = screen.querySelector('.scroll'), sheet = screen.querySelector('.sheet'), scrim = screen.querySelector('.scrim');
+    const TAB_W = 53.5, PAD = 5;
+    let active = 0, x = 0, v = 0, target = 0, sx = 1, sy = 1, press = 0, pressT = 0, dragging = false, mini = false, last = performance.now();
+
+    // spring loop: lens position + velocity-driven stretch ("liquid" squash)
+    function frame(now) {
+      const dt = Math.min(32, now - last) / 1000 * slow; last = now;
+      const k = dragging ? 900 : 520, d = dragging ? 48 : 34;
+      const a = k * (target - x) - d * v; v += a * dt; x += v * dt;
+      const stretch = Math.min(Math.abs(v) / 1400, .42);
+      const tsx = 1 + stretch + press * .12, tsy = 1 - stretch * .38 + press * .12;
+      sx += (tsx - sx) * Math.min(1, dt * 22); sy += (tsy - sy) * Math.min(1, dt * 22);
+      press += (pressT - press) * Math.min(1, dt * 16);
+      lens.style.transform = `translateX(${x}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    function select(i) {
+      if (i === active) return;
+      active = i; target = i * TAB_W;
+      tabs.forEach((t, j) => t.classList.toggle('on', j === i));
+      screen.querySelector('[data-eyebrow]').innerHTML = TITLES[i][0];
+      screen.querySelector('[data-title]').innerHTML = TITLES[i][1];
+      const f = FAB[i];
+      fab.classList.toggle('hide', !f);
+      if (f) {
+        fabIcon.classList.add('swap');
+        setTimeout(() => { fabIcon.querySelector('use').setAttribute('href', '#' + f[0]); fab.setAttribute('aria-label', f[1]); fabIcon.classList.remove('swap'); }, 160 / slow);
+      }
+    }
+
+    // press, drag across, release to snap (like iOS 26 tab bar)
+    const idxAt = (clientX) => { const r = pill.getBoundingClientRect(); return Math.max(0, Math.min(3, Math.floor((clientX - r.left - PAD) / TAB_W))); };
+    pill.addEventListener('pointerdown', (e) => {
+      if (mini) { setMini(false); return; }
+      dragging = true; pressT = 1; pill.setPointerCapture(e.pointerId);
+      const r = pill.getBoundingClientRect(); target = Math.max(0, Math.min(3 * TAB_W, e.clientX - r.left - PAD - TAB_W / 2));
+    });
+    pill.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const r = pill.getBoundingClientRect(); target = Math.max(0, Math.min(3 * TAB_W, e.clientX - r.left - PAD - TAB_W / 2));
+    });
+    const release = (e) => {
+      if (!dragging) return; dragging = false; pressT = 0;
+      const i = idxAt(e.clientX); target = i * TAB_W; select(i); target = i * TAB_W;
+    };
+    pill.addEventListener('pointerup', release);
+    pill.addEventListener('pointercancel', release);
+
+    // minimize on scroll down, restore on scroll up
+    function setMini(m) {
+      if (m === mini) return; mini = m; dock.classList.toggle('mini', m);
+      screen.querySelector('.tabs').style.transform = m ? `translateX(${-active * TAB_W}px)` : 'none';
+      lens.style.visibility = m ? 'hidden' : 'visible';
+    }
+    let lastTop = 0, ticking = false;
+    scroll.addEventListener('scroll', () => {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => {
+        const t = scroll.scrollTop;
+        if (t > 90 && t > lastTop + 4) setMini(true); else if (t < lastTop - 4 || t < 40) setMini(false);
+        lastTop = t; ticking = false;
+      });
+    }, { passive: true });
+
+    // contextual action opens a glass sheet
+    const close = () => { sheet.classList.remove('open'); scrim.classList.remove('open'); };
+    fab.addEventListener('click', () => {
+      screen.querySelector('[data-sheet]').innerHTML = SHEETS[active] || '';
+      sheet.querySelectorAll('.feel button').forEach((b, _, all) => b.addEventListener('click', () => all.forEach((x) => x.classList.toggle('on', x === b))));
+      sheet.querySelector('.go')?.addEventListener('click', close);
+      sheet.classList.add('open'); scrim.classList.add('open');
+    });
+    scrim.addEventListener('click', close);
+    screen.querySelectorAll('.scroll .feel button').forEach((b, _, all) => b.addEventListener('click', () => all.forEach((x) => x.classList.toggle('on', x === b))));
+  });
+
+  const tr = document.getElementById('t-refract'), ts = document.getElementById('t-slow');
+  tr.onclick = () => { const on = tr.getAttribute('aria-pressed') !== 'true'; tr.setAttribute('aria-pressed', on); proto.classList.toggle('refract', on); };
+  ts.onclick = () => { const on = ts.getAttribute('aria-pressed') !== 'true'; ts.setAttribute('aria-pressed', on); slow = on ? .25 : 1; };
+})();
+</script>
+</body>
+</html>
