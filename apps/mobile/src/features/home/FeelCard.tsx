@@ -41,6 +41,7 @@ export function FeelCard({ palette, accent }: { palette: MobilePalette; accent?:
   const record = rows?.find((row) => row.date === today) ?? null;
   const [picked, setPicked] = useState<string | null>(null);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [, setRolledOver] = useState(0);
   useEffect(() => { setPicked(feelingForScore(record?.painScore)); }, [record?.painScore]);
 
   if (!today || !isValidTimeZone(timeZone)) return null;
@@ -54,6 +55,14 @@ export function FeelCard({ palette, accent }: { palette: MobilePalette; accent?:
     setState("saving");
     try {
       const date = localDate(new Date(), timeZone);
+      if (date !== today) {
+        // Midnight passed while Today was open: re-render for the new day and
+        // wait for its history, so saving never overwrites that day's tags or note.
+        setPicked(previous);
+        setState("idle");
+        setRolledOver((n) => n + 1);
+        return;
+      }
       await save({
         date,
         timeZone,

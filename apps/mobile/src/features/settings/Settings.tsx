@@ -392,6 +392,7 @@ function ProfileSettings({
           <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>These cycle settings changed elsewhere. Reload before saving.</Text>
           <PillButton palette={palette} kind="ghost" label="Reload cycle settings" disabled={busy} onPress={reloadCycleSettings} grow={false} />
         </> : null}
+        {error && !cycleConflict ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
         <PillButton palette={palette} label="Save cycle settings" disabled={busy || !cycleDraftDirty || cycleConflict} grow={false} style={styles.go}
           onPress={() => void saveCycleSettings().then((saved) => { if (saved) closeSheet(); })} />
       </BloomSheet>
@@ -403,10 +404,12 @@ function ProfileSettings({
           <ListRow palette={palette} icon="water-outline" label={`Let ${partnerName ?? "them"} log my period`} sub={couple.sharingSettings.phase ? null : "Needs phase sharing on"} last
             trailing={<Toggle palette={palette} accessibilityLabel="Allow period assistance" value={couple.sharingSettings.periodWrite} disabled={busy || !couple.sharingSettings.phase} onValueChange={(value) => void changeSharing("sharingPeriodWrite", value)} />} />
         </Card> : <Text style={[styles.notice, { color: palette.muted }]}>Sharing controls are unavailable for this account.</Text>}
+        {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
         <PillButton palette={palette} label="Done" onPress={closeSheet} grow={false} style={styles.go} />
       </BloomSheet>
 
       <BloomSheet visible={sheet === "context"} onClose={closeSheet} palette={palette} title="Private context" subtitle="Start estimates fresh from a period you choose, for example after a big change. Only you see this.">
+        {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
         {segmentOptions === undefined ? <ActivityIndicator accessibilityLabel="Loading context options" /> : null}
         {segmentOptions === null ? <Text style={[styles.notice, { color: palette.muted }]}>Unavailable while prediction context is off or history is incomplete.</Text> : null}
         {segmentOptions?.eligibleStartDates.length === 0 ? <Text style={[styles.notice, { color: palette.muted }]}>No eligible periods yet.</Text> : null}
@@ -438,6 +441,7 @@ function ProfileSettings({
           <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>Profile preferences changed elsewhere. Reload before saving.</Text>
           <PillButton palette={palette} kind="ghost" label="Reload profile preferences" disabled={busy} onPress={reloadProfilePreferences} grow={false} />
         </> : null}
+        {error && !profileConflict ? <Text accessibilityRole="alert" style={[styles.notice, { color: palette.accentInk }]}>{error}</Text> : null}
         <PillButton palette={palette} label="Save profile preferences" disabled={busy || profileConflict || !profileDraftDirty} grow={false} style={styles.go}
           onPress={() => void saveProfilePreferences().then((saved) => { if (saved) closeSheet(); })} />
       </BloomSheet>

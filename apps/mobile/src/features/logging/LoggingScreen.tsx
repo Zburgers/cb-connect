@@ -342,7 +342,7 @@ export function LoggingScreen() {
       {today && periodHistory ? <Card palette={palette} style={styles.calendarCard}>
         <RangeCalendar palette={palette} today={today} periods={openPeriod ? periodHistory.filter((item) => item._id !== openPeriod._id) : periodHistory}
           start={selectedStartDate || null} end={endDate || null} singleDay={Boolean(openPeriod)}
-          maxDate={today} minDate={openPeriod?.startDate ?? null}
+          maxDate={role === "primary" ? today : today ? addDays(today, 1) : null} minDate={openPeriod?.startDate ?? null}
           onChange={({ start, end }) => { setStartDate(start ?? ""); setEndDate(end ?? ""); }} />
       </Card> : null}
       {factsEnabled ? <View style={styles.quick}>

@@ -652,14 +652,14 @@ describe("LoggingScreen actions", () => {
     expect(startAssist).toHaveBeenCalledWith({ startDate: primaryToday, startCertainty: "exact" });
   });
 
-  it("caps partner-assisted picks at today (the server checks the primary calendar) and keeps primary bounds", async () => {
+  it("gives partners a day of headroom (the server checks the primary's calendar) and keeps primary bounds", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-26T20:00:00.000Z"));
     runtime.access = "partner";
     runtime.account = { timeZone: "America/Los_Angeles" };
 
     let tree = await openPeriodSheet();
-    expect(calendar(tree).maxDate).toBe("2026-10-26");
+    expect(calendar(tree).maxDate).toBe("2026-10-27");
 
     runtime.state = [];
     runtime.periods = openPeriod;
