@@ -10,6 +10,7 @@ module.exports = function withOwnerAndroidSigning(config) {
 ${marker}
 def cbSigningNames = ['CB_ANDROID_RELEASE_KEYSTORE', 'CB_ANDROID_RELEASE_STORE_PASSWORD', 'CB_ANDROID_RELEASE_ALIAS', 'CB_ANDROID_RELEASE_KEY_PASSWORD']
 def cbHasOwnerSigning = cbSigningNames.every { System.getenv(it)?.trim() }
+def cbUnsignedRelease = providers.gradleProperty('cbUnsignedRelease').orNull == 'true'
 android {
     signingConfigs {
         ownerRelease {
@@ -23,13 +24,13 @@ android {
     }
     buildTypes {
         release {
-            signingConfig cbHasOwnerSigning ? signingConfigs.ownerRelease : null
+            signingConfig cbHasOwnerSigning && !cbUnsignedRelease ? signingConfigs.ownerRelease : null
             debuggable false
         }
     }
 }
 gradle.taskGraph.whenReady { graph ->
-    if (graph.allTasks.any { it.project.path == ':app' && it.name.toLowerCase().contains('release') } && !cbHasOwnerSigning) {
+    if (graph.allTasks.any { it.project.path == ':app' && it.name.toLowerCase().contains('release') } && !cbHasOwnerSigning && !cbUnsignedRelease) {
         throw new GradleException('Release requires the owner signing environment; debug signing is forbidden')
     }
 }
